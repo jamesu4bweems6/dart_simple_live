@@ -3,17 +3,17 @@ import 'dart:convert';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:simple_live_app/app/app_style.dart';
 import 'package:simple_live_app/app/constant.dart';
 import 'package:simple_live_app/app/sites.dart';
 import 'package:simple_live_app/app/utils.dart';
 import 'package:simple_live_app/models/db/account.dart';
 import 'package:simple_live_app/routes/app_navigation.dart';
 import 'package:simple_live_app/services/platform_service.dart';
+import 'package:simple_live_app/widgets/settings/settings_action.dart';
+import 'package:simple_live_app/widgets/settings/settings_card.dart';
 
 class AccountController extends GetxController {
-  // refactor: widget-> util.showBottomSheet()-> decide args/qr/web
-  // widget_detail: onTap()->login->out / onTap()->noLogin->util.showBottomSheet()
-  //
   var accountList = PlatformService.instance.accountList;
   late Account curAccount;
   late Site site;
@@ -22,7 +22,7 @@ class AccountController extends GetxController {
     curAccount = ac;
     site = Sites.allSites[curAccount.siteId]!;
     if (ac.isActive) {
-      var result = await Utils.showAlertDialog("确定要退出${site.name}账号吗？", title: "退出登录");
+      final result = await Utils.showAlertDialog("确定要退出${site.name}账号吗？", title: "退出登录");
       if (result) {
         await PlatformService.instance.accountLogout(ac);
       }
@@ -32,48 +32,53 @@ class AccountController extends GetxController {
   }
 
   void login(Account account) {
+    final items = <Widget>[
+      if (account.supportWebLogin)
+        SettingsAction(
+          leading: const Icon(Icons.language_rounded),
+          title: "Web 登录",
+          subtitle: "在网页中填写账号密码登录",
+          onTap: () {
+            Get.back();
+            AppNavigator.toBiliBiliWebLogin(account: account);
+          },
+        ),
+      if (account.supportQRLogin)
+        SettingsAction(
+          leading: const Icon(Icons.qr_code_rounded),
+          title: "扫码登录",
+          subtitle: "使用${site.name}客户端扫描二维码登录",
+          onTap: () {
+            Get.back();
+            AppNavigator.toQRCoreLogin(account: curAccount);
+          },
+        ),
+      SettingsAction(
+        leading: const Icon(Icons.key_rounded),
+        title: "Cookie 登录",
+        subtitle: "手动输入 Cookie 参数登录",
+        onTap: () {
+          Get.back();
+          doLogin();
+        },
+      ),
+    ];
+
+    final separated = <Widget>[];
+    for (int i = 0; i < items.length; i++) {
+      if (i > 0) separated.add(AppStyle.divider);
+      separated.add(items[i]);
+    }
+
     Utils.showBottomSheet(
       title: "登录${site.name}",
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Visibility(
-            visible: account.supportWebLogin,
-            child: ListTile(
-              leading: const Icon(Icons.account_circle_outlined),
-              title: const Text("Web登录"),
-              subtitle: const Text("填写用户名密码登录"),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () {
-                Get.back();
-                AppNavigator.toBiliBiliWebLogin(account: account);
-              },
-            ),
+      child: SingleChildScrollView(
+        child: SettingsCard(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: separated,
           ),
-          Visibility(
-            visible: account.supportQRLogin,
-            child: ListTile(
-              leading: const Icon(Icons.qr_code),
-              title: const Text("扫码登录"),
-              subtitle: Text("使用${site.name}APP扫描二维码登录"),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () {
-                Get.back();
-                AppNavigator.toQRCoreLogin(account: curAccount);
-              },
-            ),
-          ),
-          ListTile(
-            leading: const Icon(Icons.edit_outlined),
-            title: const Text("Cookie登录"),
-            subtitle: const Text("手动输入Cookie登录"),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () {
-              Get.back();
-              doLogin();
-            },
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -108,7 +113,8 @@ class AccountController extends GetxController {
     if (params == null || params.isEmpty) {
       return;
     }
-    var res = await PlatformService.instance.accountLogin(curAccount.copyWith(credential: jsonEncode(params)));
+    final res =
+        await PlatformService.instance.accountLogin(curAccount.copyWith(credential: jsonEncode(params)));
     if (res) {
       SmartDialog.showToast('${site.name}登录成功!');
     } else {

@@ -1,6 +1,6 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:simple_live_app/app/controller/base_controller.dart';
 import 'package:simple_live_app/app/sites.dart';
 import 'package:simple_live_app/app/utils.dart';
@@ -42,7 +42,8 @@ class FollowInfoController extends BasePageController<FollowUser> {
   }
 
   void _initTagOptions() {
-    final List<FollowUserTag> options = FollowService.instance.getTagOptionsWithAll();
+    final List<FollowUserTag> options =
+        FollowService.instance.getTagOptionsWithAll();
     tagOptions.assignAll(options);
 
     // 设置选中项
@@ -91,10 +92,11 @@ class FollowInfoController extends BasePageController<FollowUser> {
     final current = followUser.value;
     if (current == null) return;
     current.watchDurationSec = watchDurationSec;
-    // sync  history
+    // sync history
     History? followHistory = HistoryService.instance.getHistory(current.id);
-    if(followHistory != null){
-      followHistory.watchDuration = Duration(seconds: watchDurationSec).toHMSString();
+    if (followHistory != null) {
+      followHistory.watchDuration =
+          Duration(seconds: watchDurationSec).toHMSString();
       HistoryService.instance.addOrUpdateHistory(followHistory);
     }
     await FollowService.instance.addFollow(current);
@@ -126,36 +128,20 @@ class FollowInfoController extends BasePageController<FollowUser> {
     if (current == null) return;
 
     // 防呆
-    bool contain = FollowService.instance.getFollowExist("${newSite.id}_$newRoomId");
+    bool contain =
+        FollowService.instance.getFollowExist("${newSite.id}_$newRoomId");
     if (contain == true) {
       SmartDialog.showToast('目标主播已关注，无需迁移');
       return;
     }
 
-    final confirmed = await Get.dialog<bool>(AlertDialog(
-      title: const Text('确认迁移'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('从：${Sites.allSites[current.siteId]?.name}  房间号：${current.roomId}'),
-          const SizedBox(height: 8),
-          Text('到：${newSite.name}  房间号：$newRoomId'),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Get.back(result: false),
-          child: const Text('取消'),
-        ),
-        TextButton(
-          onPressed: () => Get.back(result: true),
-          child: const Text('确定'),
-        ),
-      ],
-    ));
+    final confirmed = await Utils.showAlertDialog(
+      '从：${Sites.allSites[current.siteId]?.name}  房间号：${current.roomId}\n'
+      '到：${newSite.name}  房间号：$newRoomId',
+      title: '确认迁移',
+    );
 
-    if (confirmed != true) return;
+    if (!confirmed) return;
 
     await _migrateTo(newSite, newRoomId);
     SmartDialog.showToast('迁移成功');
@@ -174,21 +160,24 @@ class FollowInfoController extends BasePageController<FollowUser> {
     final current = followUser.value;
     if (current == null) return;
     // 获取目标直播间详细信息 用于更新主播名和头像
-    LiveRoomDetail detail = await targetSite.liveSite.getRoomDetail(roomId: targetRoomId);
+    LiveRoomDetail detail =
+        await targetSite.liveSite.getRoomDetail(roomId: targetRoomId);
+    final String formattedWatchDuration =
+        Duration(seconds: current.watchDurationSec).toHMSString();
     // 复制并更新关键信息
     final FollowUser newFollow = FollowUser(
-        id: '${targetSite.id}_$targetRoomId',
-        roomId: targetRoomId,
-        siteId: targetSite.id,
-        userName: detail.userName,
-        face: detail.userAvatar,
-        addTime: current.addTime,
-        watchDuration: current.watchDuration,
-        watchDurationSec: current.watchDurationSec,
-        tag: current.tag,
-        remark: current.remark,
-        romanName: current.romanName)
-      ..liveStatus.value = current.liveStatus.value;
+      id: '${targetSite.id}_$targetRoomId',
+      roomId: targetRoomId,
+      siteId: targetSite.id,
+      userName: detail.userName,
+      face: detail.userAvatar,
+      addTime: current.addTime,
+      watchDuration: formattedWatchDuration,
+      watchDurationSec: current.watchDurationSec,
+      tag: current.tag,
+      remark: current.remark,
+      romanName: current.romanName,
+    )..liveStatus.value = current.liveStatus.value;
 
     // 替换关注
     await FollowService.instance.removeFollowUser(current.id);
@@ -206,7 +195,7 @@ class FollowInfoController extends BasePageController<FollowUser> {
       siteId: targetSite.id,
       userName: detail.userName,
       face: detail.userAvatar,
-      watchDuration: newFollow.watchDuration,
+      watchDuration: formattedWatchDuration,
       updateTime: DateTime.now(),
     );
     await HistoryService.instance.addOrUpdateHistory(newHistory);
@@ -215,5 +204,11 @@ class FollowInfoController extends BasePageController<FollowUser> {
     await FollowService.instance.loadData(updateStatus: false);
     followUser.value = newFollow;
     _initMigrationSites();
+  }
+
+  @override
+  void onClose() {
+    migrationUrlController.dispose();
+    super.onClose();
   }
 }

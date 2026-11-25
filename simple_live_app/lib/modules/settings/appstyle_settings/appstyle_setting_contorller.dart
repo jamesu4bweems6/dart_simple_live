@@ -8,7 +8,7 @@ import 'package:get/get_instance/src/extension_instance.dart';
 import 'package:get/get_navigation/src/extension_navigation.dart';
 import 'package:get/get_rx/src/rx_types/rx_types.dart';
 import 'package:get/get_state_manager/src/simple/get_controllers.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' show ThemeMode;
 import 'package:simple_live_app/app/constant.dart';
 import 'package:simple_live_app/app/controller/app_settings_controller.dart';
 import 'package:simple_live_app/app/log.dart';
@@ -29,21 +29,24 @@ class AppStyleSettingController extends GetxController {
   Rx<DownloadState> fontState = DownloadState.notDownloaded.obs;
 
   Future<void> init() async {
-    styleColor.value = LocalStorageService.instance.getValue(LocalStorageService.kStyleColor, 0xff3498db);
-
+    final savedThemeMode =
+        LocalStorageService.instance.getValue(LocalStorageService.kThemeMode, 0);
+    themeMode.value = savedThemeMode.clamp(0, ThemeMode.values.length - 1);
+    styleColor.value =
+        LocalStorageService.instance.getValue(LocalStorageService.kStyleColor, 0xff3498db);
     isDynamic.value = LocalStorageService.instance.getValue(LocalStorageService.kIsDynamic, false);
     await fetchFonts();
     await userFontInit();
   }
 
   Future<void> fontDelete() async {
+    if (curFontModel.value == null) return;
     final dbPath = AppSettingsController.instance.dbPath;
     final fontDir = Directory("$dbPath/fonts/${curFontModel.value!.id}");
     try {
-      // 删除整个目录（包括目录本身和所有内容）
       await fontDir.delete(recursive: true);
       await fontDir.create(recursive: true);
-      var download = await fontDownloadCheck(curFontModel.value!.id);
+      final download = await fontDownloadCheck(curFontModel.value!.id);
       if (download == false) {
         fontState.value = DownloadState.notDownloaded;
       }
@@ -72,11 +75,10 @@ class AppStyleSettingController extends GetxController {
   }
 
   Future<void> onFontSelected(FontModel fontModel) async {
-    var fontName = fontModel.id;
+    final fontName = fontModel.id;
     curFontModel.value = fontModel;
     if (await fontDownloadCheck(fontName)) {
       fontState.value = DownloadState.downloaded;
-      // 存在则加载并应用
       await loadFont(fontName);
     } else {
       fontState.value = DownloadState.notDownloaded;
@@ -84,8 +86,9 @@ class AppStyleSettingController extends GetxController {
   }
 
   Future<void> downloadFont() async {
+    if (curFontModel.value == null) return;
     final dbPath = AppSettingsController.instance.dbPath;
-    var fontName = curFontModel.value!.id;
+    final fontName = curFontModel.value!.id;
     final fontDir = Directory("$dbPath/fonts/$fontName");
     if (!await fontDir.exists()) {
       await fontDir.create(recursive: true);
@@ -102,18 +105,18 @@ class AppStyleSettingController extends GetxController {
         const maxRetries = 3;
         while (retryCount < maxRetries) {
           try {
-            // Download if not exists
             await HttpClient.instance.download(
               "$baseUrl$filePath",
               file.path,
             );
-            break; // Success
+            break;
           } catch (e, s) {
             retryCount++;
             if (retryCount >= maxRetries) {
               Log.e("Failed to download font file after $maxRetries attempts: $filePath\n$e", s);
               fontState.value = DownloadState.notDownloaded;
               SmartDialog.showToast("下载失败，请检查网络后重试");
+              return;
             }
             Log.w("Download failed, retrying ($retryCount/$maxRetries): $fileName");
             await Future.delayed(const Duration(seconds: 1));
@@ -126,28 +129,31 @@ class AppStyleSettingController extends GetxController {
   }
 
   Future<void> userFontInit() async {
-    var fontName = LocalStorageService.instance.getNullValue<String?>(LocalStorageService.kCustomFont, null);
+    var fontName =
+        LocalStorageService.instance.getNullValue<String?>(LocalStorageService.kCustomFont, null);
     Log.d('获取当前字体$fontName');
     if (fontName != null && fontName != "Microsoft YaHei") {
-      // 确认本地是否存在此字体
       if (await fontDownloadCheck(fontName)) {
-        // 存在则加载并应用
         await loadFont(fontName);
       } else {
-        // 不存在则使用默认字体
         fontName = null;
       }
     }
     curFontName.value = fontName;
+    if (fontMap.isEmpty) {
+      curFontModel.value = null;
+      fontState.value = DownloadState.notDownloaded;
+      return;
+    }
     if (curFontName.value != null) {
-      curFontModel.value =
-          fontMap.keys.firstWhere((element) => element.id == curFontName.value, orElse: () => fontMap.keys.first);
+      curFontModel.value = fontMap.keys
+          .firstWhere((element) => element.id == curFontName.value, orElse: () => fontMap.keys.first);
     } else {
       curFontModel.value = fontMap.keys.first;
     }
-    // maybe curFontName = null
-    fontState.value =
-        await fontDownloadCheck(curFontModel.value!.id) ? DownloadState.downloaded : DownloadState.notDownloaded;
+    fontState.value = await fontDownloadCheck(curFontModel.value!.id)
+        ? DownloadState.downloaded
+        : DownloadState.notDownloaded;
 
     Log.d("当前字体模型：${curFontModel.value!.id}");
   }
@@ -169,7 +175,7 @@ class AppStyleSettingController extends GetxController {
   Future<bool> fontDownloadCheck(String fontName) async {
     final dbPath = AppSettingsController.instance.dbPath;
     final fontDir = Directory("$dbPath/fonts/$fontName");
-    bool fontDownload = await fontDir.exists() && await fontDir.list().length >= 1;
+    final fontDownload = await fontDir.exists() && await fontDir.list().length >= 1;
     return fontDownload;
   }
 
@@ -177,7 +183,6 @@ class AppStyleSettingController extends GetxController {
     try {
       final jsonStr = await rootBundle.loadString('assets/fonts/fonts-manifest.json');
       final List<dynamic> list = json.decode(jsonStr);
-      // 集合推导构造fontMap
       fontMap.assignAll(
         {
           for (final e in list) FontModel.fromJson(e): (e['name'] as String? ?? ''),
@@ -193,44 +198,11 @@ class AppStyleSettingController extends GetxController {
     LocalStorageService.instance.setValue(LocalStorageService.kIsDynamic, e);
   }
 
-  void changeTheme() {
-    Get.dialog(
-      SimpleDialog(
-        title: const Text("设置主题"),
-        children: [
-          RadioGroup<int>(
-            groupValue: themeMode.value,
-            onChanged: (e) {
-              Get.back();
-              setTheme(e ?? 0);
-            },
-            child: Column(
-              children: [
-                RadioListTile<int>(
-                  title: const Text("跟随系统"),
-                  value: 0,
-                ),
-                RadioListTile<int>(
-                  title: const Text("浅色模式"),
-                  value: 1,
-                ),
-                RadioListTile<int>(
-                  title: const Text("深色模式"),
-                  value: 2,
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   void setTheme(int i) {
-    themeMode.value = i;
-    var mode = ThemeMode.values[i];
-
-    LocalStorageService.instance.setValue(LocalStorageService.kThemeMode, i);
+    final safeIndex = i.clamp(0, ThemeMode.values.length - 1);
+    themeMode.value = safeIndex;
+    AppSettingsController.instance.setThemeMode(safeIndex);
+    final mode = ThemeMode.values[safeIndex];
     Get.changeThemeMode(mode);
   }
 

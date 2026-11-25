@@ -1,7 +1,8 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:fractional_indexing_dart/fractional_indexing_dart.dart';
 import 'package:get/get.dart' hide Condition;
+import 'package:material_ui/material_ui.dart';
+import 'package:remixicon/remixicon.dart';
 import 'package:simple_live_app/app/app_style.dart';
 import 'package:simple_live_app/app/constant.dart';
 import 'package:simple_live_app/app/controller/app_settings_controller.dart';
@@ -9,12 +10,13 @@ import 'package:simple_live_app/app/controller/base_controller.dart';
 import 'package:simple_live_app/app/event_bus.dart';
 import 'package:simple_live_app/app/log.dart';
 import 'package:simple_live_app/app/utils.dart';
-import 'package:simple_live_app/app/utils/extensions/duration_2_str_utils.dart';
 import 'package:simple_live_app/app/utils/dynamic_filter.dart';
+import 'package:simple_live_app/app/utils/extensions/duration_2_str_utils.dart';
 import 'package:simple_live_app/models/db/follow_user.dart';
 import 'package:simple_live_app/models/db/follow_user_tag.dart';
 import 'package:simple_live_app/services/follow_service.dart';
 import 'package:simple_live_app/services/history_service.dart';
+import 'package:simple_live_app/widgets/settings/settings_card.dart';
 
 class FollowAppSettingsController extends BaseController {
   final appC = Get.find<AppSettingsController>();
@@ -83,9 +85,15 @@ class FollowAppSettingsController extends BaseController {
   void updateTagOrder(int oldIndex, int newIndex) {
     if (newIndex > oldIndex) newIndex -= 1; // 处理索引调整
     final item = userTagList.removeAt(oldIndex);
-    String newTagKey = FractionalIndexing.generateKeyBetween(newIndex > 0 ? userTagList[newIndex - 1].id : null,
-        newIndex < userTagList.length ? userTagList[newIndex].id : null);
-    final newTag = FollowUserTag(id: newTagKey, tag: item.tag, userId: item.userId);
+    String newTagKey = FractionalIndexing.generateKeyBetween(
+      newIndex > 0 ? userTagList[newIndex - 1].id : null,
+      newIndex < userTagList.length ? userTagList[newIndex].id : null,
+    );
+    final newTag = FollowUserTag(
+      id: newTagKey,
+      tag: item.tag,
+      userId: item.userId,
+    );
     FollowService.instance.updateFollowTagOrder(item, newTag);
     updateTagList();
   }
@@ -99,133 +107,196 @@ class FollowAppSettingsController extends BaseController {
   void showTagsManager() {
     Utils.showBottomSheet(
       title: '标签管理',
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        AppStyle.divider,
-        ListTile(
-          title: const Text("添加标签"),
-          leading: const Icon(Icons.add),
-          onTap: () {
-            editTagDialog("添加标签");
-          },
-        ),
-        AppStyle.divider,
-        // 列表内容
-        Expanded(
-          child: Obx(
-            () => ReorderableListView.builder(
-              buildDefaultDragHandles: false,
-              itemCount: userTagList.length,
-              itemBuilder: (context, index) {
-                // 偏移
-                FollowUserTag item = userTagList[index];
-                return ListTile(
-                  key: ValueKey(item.id),
-                  title: GestureDetector(
-                    child: Text(item.tag),
-                    onLongPress: () {
-                      {
-                        editTagDialog("修改标签", followUserTag: item);
-                      }
-                    },
-                  ),
-                  leading: IconButton(
-                    icon: const Icon(Icons.delete),
-                    onPressed: () {
-                      removeTag(item);
-                    },
-                  ),
-                  trailing: ReorderableDelayedDragStartListener(
-                    index: index,
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 12.0),
-                      child: Icon(Icons.drag_handle),
+      child: Builder(
+        builder: (context) {
+          final colorScheme = Theme.of(context).colorScheme;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SettingsCard(
+                child: InkWell(
+                  onTap: () {
+                    editTagDialog("添加标签");
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 13,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.add_rounded,
+                          size: 21,
+                          color: colorScheme.primary,
+                        ),
+                        AppStyle.hGap12,
+                        Expanded(
+                          child: Text(
+                            "添加标签",
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodyLarge
+                                ?.copyWith(
+                                  color: colorScheme.primary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                          ),
+                        ),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          size: 20,
+                          color: colorScheme.onSurfaceVariant
+                              .withValues(alpha: 0.6),
+                        ),
+                      ],
                     ),
                   ),
-                );
-              },
-              onReorderItem: (int oldIndex, int newIndex) {
-                updateTagOrder(oldIndex, newIndex);
-              },
-            ),
-          ),
-        ),
-      ]),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 10, 4, 8),
+                child: Text(
+                  "长按或点击编辑可重命名，拖动右侧手柄调整顺序",
+                  style: AppStyle.subTitleStyle(context),
+                ),
+              ),
+              Expanded(
+                child: Obx(() {
+                  if (userTagList.isEmpty) {
+                    return Center(
+                      child: Text(
+                        "暂无自定义标签",
+                        style: AppStyle.subTitleStyle(context),
+                      ),
+                    );
+                  }
+                  return ReorderableListView.builder(
+                    buildDefaultDragHandles: false,
+                    itemCount: userTagList.length,
+                    onReorderItem: (int oldIndex, int newIndex) {
+                      updateTagOrder(oldIndex, newIndex);
+                    },
+                    itemBuilder: (context, index) {
+                      final FollowUserTag item = userTagList[index];
+                      final rowColorScheme = Theme.of(context).colorScheme;
+                      return Container(
+                        key: ValueKey(item.id),
+                        margin: const EdgeInsets.only(bottom: 8),
+                        decoration: BoxDecoration(
+                          color: AppStyle.groupedCardColor(context),
+                          borderRadius: AppStyle.radius14,
+                          border: Border.all(
+                            color: AppStyle.groupedCardBorderColor(context),
+                            width: 0.75,
+                          ),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          child: Row(
+                            children: [
+                              IconButton(
+                                tooltip: '删除标签',
+                                icon: Icon(
+                                  Remix.delete_bin_line,
+                                  size: 19,
+                                  color: rowColorScheme.error,
+                                ),
+                                onPressed: () {
+                                  removeTag(item);
+                                },
+                              ),
+                              Expanded(
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onLongPress: () {
+                                    editTagDialog(
+                                      "修改标签",
+                                      followUserTag: item,
+                                    );
+                                  },
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 10,
+                                      horizontal: 4,
+                                    ),
+                                    child: Text(
+                                      item.tag,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyLarge,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: '修改标签',
+                                icon: Icon(
+                                  Remix.edit_line,
+                                  size: 18,
+                                  color: rowColorScheme.onSurfaceVariant,
+                                ),
+                                onPressed: () {
+                                  editTagDialog("修改标签", followUserTag: item);
+                                },
+                              ),
+                              ReorderableDelayedDragStartListener(
+                                index: index,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 8,
+                                  ),
+                                  child: Icon(
+                                    Icons.drag_handle_rounded,
+                                    color: rowColorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  );
+                }),
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 
-  void editTagDialog(String title, {FollowUserTag? followUserTag}) {
-    final TextEditingController tagEditController = TextEditingController(text: followUserTag?.tag);
-    bool upMode = title == "添加标签" ? true : false;
-    Get.dialog(
-      AlertDialog(
-        contentPadding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12.0),
-        ),
-        content: SingleChildScrollView(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(Get.context!).viewInsets.bottom,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 18,
-                ),
-              ),
-              TextField(
-                controller: tagEditController,
-                minLines: 1,
-                maxLines: 1,
-                decoration: InputDecoration(
-                  border: const OutlineInputBorder(),
-                  contentPadding: AppStyle.edgeInsetsA12,
-                  enabledBorder: OutlineInputBorder(
-                    borderSide: BorderSide(
-                      color: Colors.grey.withValues(
-                        alpha: .2,
-                      ),
-                    ),
-                  ),
-                ),
-                onSubmitted: (tag) {
-                  upMode ? addTag(tagEditController.text) : updateTagName(followUserTag!, tagEditController.text);
-                  Get.back();
-                },
-              ),
-              SizedBox(
-                width: double.infinity,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    TextButton(
-                      onPressed: () {
-                        Get.back();
-                      },
-                      child: const Text('否'),
-                    ),
-                    TextButton(
-                      onPressed: () {
-                        upMode
-                            ? addTag(tagEditController.text)
-                            : updateTagName(
-                                followUserTag!,
-                                tagEditController.text,
-                              );
-                        Get.back();
-                      },
-                      child: const Text('是'),
-                    ),
-                  ],
-                ),
-              )
-            ],
-          ),
-        ),
-      ),
+  Future<void> editTagDialog(
+    String title, {
+    FollowUserTag? followUserTag,
+  }) async {
+    final bool upMode = title == "添加标签";
+    final result = await Utils.showEditTextDialog(
+      followUserTag?.tag ?? '',
+      title: title,
+      hintText: '请输入标签名称',
     );
+    if (result == null) {
+      return;
+    }
+    final trimmed = result.trim();
+    if (trimmed.isEmpty) {
+      SmartDialog.showToast("标签名不能为空");
+      return;
+    }
+    if (upMode) {
+      addTag(trimmed);
+    } else if (followUserTag != null) {
+      updateTagName(followUserTag, trimmed);
+    }
   }
 
   // 关注清理功能
@@ -238,9 +309,11 @@ class FollowAppSettingsController extends BaseController {
     for (var follow in cleanPool) {
       // 取消关注同时删除标签内的 userId
       if (follow.tag != "全部") {
-        var tag = userTagList.firstWhere((tag) => tag.tag == follow.tag);
-        tag.userId.remove(follow.id);
-        await updateTag(tag);
+        var tag = userTagList.firstWhereOrNull((tag) => tag.tag == follow.tag);
+        if (tag != null) {
+          tag.userId.remove(follow.id);
+          await updateTag(tag);
+        }
       }
       await FollowService.instance.removeFollowUser(follow.id);
     }
@@ -254,12 +327,12 @@ class FollowAppSettingsController extends BaseController {
     var histories = HistoryService.instance.getHistories();
     if (histories.isEmpty || followList.isEmpty) return [];
     // 筛选出历史记录里已关注的
-    final followedIds = followList.map((follow) => follow.id).toSet(); // set性能略优
-    final followedHistories = histories.where((history) => followedIds.contains(history.id)).toList();
+    final followedIds = followList.map((follow) => follow.id).toSet();
+    final followedHistories =
+        histories.where((history) => followedIds.contains(history.id)).toList();
     if (followedHistories.isEmpty) return [];
 
     List<Condition> conditions = [
-      // Condition('siteId', FilterOperator.equals, Constant.kBiliBili),
       Condition(
         'watchDuration',
         FilterOperator.lessThan,
@@ -273,10 +346,12 @@ class FollowAppSettingsController extends BaseController {
       ),
     ];
     // 根据动态条件筛选出需要清理的 关注id
-    final df = dynamicFilter(followedHistories, conditions, takeLast: takeLast.value);
+    final df =
+        dynamicFilter(followedHistories, conditions, takeLast: takeLast.value);
     final uidsToClean = df.map((history) => history.id).toSet();
 
-    final autoCleanPool = followList.where((follow) => uidsToClean.contains(follow.id)).toList();
+    final autoCleanPool =
+        followList.where((follow) => uidsToClean.contains(follow.id)).toList();
     return autoCleanPool;
   }
 }

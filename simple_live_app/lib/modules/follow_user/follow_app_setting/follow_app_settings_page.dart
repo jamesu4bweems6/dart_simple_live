@@ -1,11 +1,12 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:remixicon/remixicon.dart';
 import 'package:simple_live_app/app/app_style.dart';
 import 'package:simple_live_app/app/controller/app_settings_controller.dart';
 import 'package:simple_live_app/models/db/follow_user.dart';
 import 'package:simple_live_app/modules/follow_user/follow_app_setting/follow_app_settings_controller.dart';
 import 'package:simple_live_app/services/follow_service.dart';
+import 'package:simple_live_app/widgets/glass/glass_widgets.dart';
 import 'package:simple_live_app/widgets/settings/settings_action.dart';
 import 'package:simple_live_app/widgets/settings/settings_card.dart';
 import 'package:simple_live_app/widgets/settings/settings_menu_check.dart';
@@ -17,211 +18,158 @@ class FollowSettingsPage extends GetView<FollowAppSettingsController> {
 
   @override
   Widget build(BuildContext context) {
+    final bool isNativeGlass = GlassPlatform.useNativeGlass;
+    final double topInset = isNativeGlass
+        ? GlassHeaderBar.topContentInset(context, extra: 8)
+        : 12.0;
+    final double bottomInset = MediaQuery.paddingOf(context).bottom + 24;
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text("关注设置"),
+      extendBodyBehindAppBar: isNativeGlass,
+      appBar: const GlassHeaderBar(
+        titleText: "关注设置",
       ),
       body: ListView(
-        padding: AppStyle.edgeInsetsA12,
+        padding: EdgeInsets.fromLTRB(16, topInset, 16, bottomInset),
         children: [
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: AppStyle.edgeInsetsA12.copyWith(top: 0),
-                child: Text(
-                  "标签管理",
-                  style: Get.textTheme.titleSmall,
+          AppStyle.sectionHeader(context, "标签管理", isFirst: true),
+          SettingsCard(
+            child: SettingsAction(
+              title: "标签管理",
+              subtitle: "添加、重命名或调整自定义标签顺序",
+              onTap: controller.showTagsManager,
+            ),
+          ),
+          AppStyle.sectionHeader(context, "关注清理功能"),
+          SettingsCard(
+            child: SettingsMenuCheck<FollowUser>(
+              title: '选择要清理的用户',
+              subtitle: '默认条件为：观看时长低于30分钟，历史观看底部15',
+              confirmText: '清理',
+              itemToString: (user) => user.userName,
+              itemsProvider: () async {
+                return controller.buildAutoCleanPool();
+              },
+              onConfirm: (List<FollowUser> selectedUsers) {
+                controller.cleanFollow(selectedUsers);
+              },
+            ),
+          ),
+          AppStyle.sectionHeader(context, "其他设置"),
+          SettingsCard(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Obx(
+                  () => SettingsSwitch(
+                    value: controller.appC.hideOfflineFollow.value,
+                    title: "隐藏离线关注",
+                    onChanged: (e) {
+                      controller.setFollowSetting(e);
+                    },
+                  ),
                 ),
-              ),
-              SettingsCard(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SettingsAction(
-                      title: "标签管理",
-                      onTap: controller.showTagsManager,
-                    ),
-                  ],
+                AppStyle.divider,
+                Obx(
+                  () => SettingsSwitch(
+                    value: controller.appC.hideRemoveFollowButton.value,
+                    title: "隐藏快速取关按钮",
+                    onChanged: (e) {
+                      controller.setRemoveFollowButton(e);
+                    },
+                  ),
                 ),
-              ),
-              Padding(
-                padding: AppStyle.edgeInsetsA12.copyWith(top: 24),
-                child: Text(
-                  "关注清理功能",
-                  style: Get.textTheme.titleSmall,
+                AppStyle.divider,
+                Obx(
+                  () => SettingsSwitch(
+                    value: controller.appC.followSnapshotEnable.value,
+                    title: "直播状态快照",
+                    subtitle: "恢复短时间内直播状态，降低风控风险",
+                    onChanged: (e) {
+                      controller.appC.setFollowSnapshotEnable(e);
+                    },
+                  ),
                 ),
-              ),
-              SettingsCard(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // todo：筛选条件设置
-                    // SettingsAction(
-                    //   title: "筛选条件设置",
-                    // ),
-                    SettingsMenuCheck<FollowUser>(
-                      title: '选择要清理的用户',
-                      subtitle: '默认条件为：观看时常低于30分钟，历史观看底部15',
-                      confirmText: '清理',
-                      itemToString: (user) => user.userName, // 告诉组件如何显示用户名
-
-                      // 这里传入您自己的筛选函数
-                      itemsProvider: () async {
-                        return controller.buildAutoCleanPool();
+                AppStyle.divider,
+                Obx(
+                  () => SettingsNumber(
+                    value: controller.appC.dormancyThreshold.value,
+                    title: "休眠阈值",
+                    subtitle: "超过设定天数未观看的主播将被标记为休眠",
+                    min: 0,
+                    max: 42,
+                    step: 1,
+                    unit: "天",
+                    displayValue: controller.appC.dormancyThreshold.value == 0
+                        ? "关闭"
+                        : "${controller.appC.dormancyThreshold.value}天",
+                    onChanged: (e) {
+                      controller.appC.setDormancyThreshold(e);
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+          AppStyle.sectionHeader(context, "自动更新设置"),
+          SettingsCard(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Obx(
+                  () => SettingsSwitch(
+                    value: controller.appC.autoUpdateFollowEnable.value,
+                    title: "自动更新关注直播状态",
+                    onChanged: (e) {
+                      controller.appC.setAutoUpdateFollowEnable(e);
+                      FollowService.instance.initTimer();
+                    },
+                  ),
+                ),
+                Obx(
+                  () => Visibility(
+                    visible: controller.appC.autoUpdateFollowEnable.value,
+                    child: AppStyle.divider,
+                  ),
+                ),
+                Obx(
+                  () => Visibility(
+                    visible: controller.appC.autoUpdateFollowEnable.value,
+                    child: SettingsAction(
+                      title: "自动更新间隔",
+                      value:
+                          "${controller.appC.autoUpdateFollowDuration.value ~/ 60}小时${controller.appC.autoUpdateFollowDuration.value % 60}分钟",
+                      onTap: () {
+                        setTimer(context);
                       },
-                      // 用户点击“清理”按钮后的回调
-                      onConfirm: (List<FollowUser> selectedUsers) {
-                        controller.cleanFollow(selectedUsers);
-                      },
-                    )
-                  ],
+                    ),
+                  ),
                 ),
-              ),
-              Padding(
-                padding: AppStyle.edgeInsetsA12.copyWith(top: 24),
-                child: Text(
-                  "其他设置",
-                  style: Get.textTheme.titleSmall,
+                AppStyle.divider,
+                Obx(
+                  () => SettingsNumber(
+                    value: controller.appC.updateFollowThreadCount.value,
+                    title: "更新线程数",
+                    subtitle: "多线程可以更快的完成加载，但可能会因为请求太频繁导致读取状态失败",
+                    min: 1,
+                    max: 12,
+                    onChanged: (e) {
+                      controller.appC.setUpdateFollowThreadCount(e);
+                    },
+                  ),
                 ),
-              ),
-              SettingsCard(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Obx(
-                      () => SettingsSwitch(
-                        value: controller.appC.hideOfflineFollow.value,
-                        title: "隐藏离线关注",
-                        onChanged: (e) {
-                          controller.setFollowSetting(e);
-                        },
-                      ),
-                    ),
-                    Obx(
-                      () => SettingsSwitch(
-                        value: controller.appC.hideRemoveFollowButton.value,
-                        title: "隐藏快速取关按钮",
-                        onChanged: (e) {
-                          controller.setRemoveFollowButton(e);
-                        },
-                      ),
-                    ),
-                    Obx(
-                      () => SettingsSwitch(
-                        value: controller.appC.followSnapshotEnable.value,
-                        title: "直播状态快照",
-                        subtitle: "恢复短时间内直播状态，降低风控风险",
-                        onChanged: (e) {
-                          controller.appC.setFollowSnapshotEnable(e);
-                        },
-                      ),
-                    ),
-                    AppStyle.divider,
-                    Obx(
-                      () => SettingsNumber(
-                        value: controller.appC.dormancyThreshold.value,
-                        title: "休眠阈值",
-                        subtitle: "超过设定天数未观看的主播将被标记为休眠",
-                        min: 0,
-                        max: 42,
-                        step: 1,
-                        unit: "天",
-                        displayValue: controller.appC.dormancyThreshold.value == 0
-                            ? "关闭"
-                            : "${controller.appC.dormancyThreshold.value}天",
-                        onChanged: (e) {
-                          controller.appC.setDormancyThreshold(e);
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: AppStyle.edgeInsetsA12.copyWith(top: 24),
-                child: Text(
-                  "自动更新设置",
-                  style: Get.textTheme.titleSmall,
-                ),
-              ),
-              SettingsCard(
-                child: Column(
-                  children: [
-                    Obx(
-                      () => SettingsSwitch(
-                        value: controller.appC.autoUpdateFollowEnable.value,
-                        title: "自动更新关注直播状态",
-                        onChanged: (e) {
-                          controller.appC.setAutoUpdateFollowEnable(e);
-                          FollowService.instance.initTimer();
-                        },
-                      ),
-                    ),
-                    Obx(
-                      () => Visibility(
-                        visible: controller.appC.autoUpdateFollowEnable.value,
-                        child: AppStyle.divider,
-                      ),
-                    ),
-                    Obx(
-                      () => Visibility(
-                        visible: controller.appC.autoUpdateFollowEnable.value,
-                        child: SettingsAction(
-                          title: "自动更新间隔",
-                          value:
-                              "${controller.appC.autoUpdateFollowDuration.value ~/ 60}小时${controller.appC.autoUpdateFollowDuration.value % 60}分钟",
-                          onTap: () {
-                            setTimer(context);
-                          },
-                        ),
-                      ),
-                    ),
-                    AppStyle.divider,
-                    Obx(
-                      () => SettingsNumber(
-                        value: controller.appC.updateFollowThreadCount.value,
-                        title: "更新线程数",
-                        subtitle: "多线程可以能更快的完成加载，但可能会因为请求太频繁导致读取状态失败",
-                        min: 1,
-                        max: 12,
-                        onChanged: (e) {
-                          controller.appC.setUpdateFollowThreadCount(e);
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: AppStyle.edgeInsetsA12.copyWith(top: 24),
-                child: Text(
-                  "关注导入导出",
-                  style: Get.textTheme.titleSmall,
-                ),
-              ),
-              fileImportAndExportBuild(),
-              Padding(
-                padding: AppStyle.edgeInsetsA12.copyWith(top: 24),
-                child: Text(
-                  "数据校准",
-                  style: Get.textTheme.titleSmall,
-                ),
-              ),
-              SettingsCard(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SettingsAction(
-                      title: "数据校准",
-                      subtitle: '关注以及标签数据错乱可以点击此功能进行校准，请勿重复点击',
-                      onTap: controller.followDataCheck,
-                    ),
-                  ],
-                ),
-              ),
-            ],
+              ],
+            ),
+          ),
+          AppStyle.sectionHeader(context, "关注导入导出"),
+          fileImportAndExportBuild(),
+          AppStyle.sectionHeader(context, "数据校准"),
+          SettingsCard(
+            child: SettingsAction(
+              title: "数据校准",
+              subtitle: '关注以及标签数据错乱可以点击此功能进行校准，请勿重复点击',
+              onTap: controller.followDataCheck,
+            ),
           ),
         ],
       ),
@@ -231,22 +179,26 @@ class FollowSettingsPage extends GetView<FollowAppSettingsController> {
   Widget fileImportAndExportBuild() {
     return SettingsCard(
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
           SettingsAction(
             leading: const Icon(Remix.save_2_line),
             title: "导出文件",
             onTap: () => FollowService.instance.exportFile(),
           ),
+          AppStyle.divider,
           SettingsAction(
             leading: const Icon(Remix.folder_open_line),
             title: "导入文件",
             onTap: () => FollowService.instance.inputFile(),
           ),
+          AppStyle.divider,
           SettingsAction(
             leading: const Icon(Remix.text),
             title: "导出文本",
             onTap: () => FollowService.instance.exportText(),
           ),
+          AppStyle.divider,
           SettingsAction(
             leading: const Icon(Remix.file_text_line),
             title: "导入文本",

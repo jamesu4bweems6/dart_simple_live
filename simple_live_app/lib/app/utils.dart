@@ -4,16 +4,16 @@ import 'dart:math' as math;
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
+import 'package:get/get.dart';
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:remixicon/remixicon.dart';
 import 'package:simple_live_app/app/app_style.dart';
-import 'package:intl/intl.dart';
-import 'package:package_info_plus/package_info_plus.dart';
-
-import 'package:material_ui/material_ui.dart';
-import 'package:get/get.dart';
 import 'package:simple_live_app/app/log.dart';
 import 'package:simple_live_app/app/utils/permission_handler.dart';
 import 'package:simple_live_app/requests/common_request.dart';
+import 'package:simple_live_app/widgets/glass/glass_widgets.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
 typedef TextValidate = bool Function(String text);
@@ -42,6 +42,20 @@ class Utils {
     return dateFormatWithYear.format(dt);
   }
 
+  static Widget _buildGlassDialogShell({
+    required Widget child,
+    String? title,
+    List<Widget>? actions,
+    EdgeInsetsGeometry? padding,
+  }) {
+    return GlassDialogContainer(
+      title: (title != null && title.isNotEmpty) ? title : null,
+      actions: actions,
+      padding: padding,
+      child: child,
+    );
+  }
+
   /// 提示弹窗
   /// - `content` 内容
   /// - `title` 弹窗标题
@@ -55,32 +69,36 @@ class Utils {
     bool selectable = false,
     List<Widget>? actions,
   }) async {
-    var result = await Get.dialog(
-      AlertDialog(
-        title: Text(title),
-        content: Container(
-          constraints: const BoxConstraints(
-            maxHeight: 400,
-          ),
+    var result = await Get.dialog<bool>(
+      _buildGlassDialogShell(
+        title: title,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 380),
           child: SingleChildScrollView(
-            child: Padding(
-              padding: AppStyle.edgeInsetsV12,
-              child: selectable ? SelectableText(content) : Text(content),
-            ),
+            child: selectable
+                ? SelectableText(
+                    content,
+                    style: const TextStyle(fontSize: 14.5, height: 1.5),
+                  )
+                : Text(
+                    content,
+                    style: const TextStyle(fontSize: 14.5, height: 1.5),
+                  ),
           ),
         ),
         actions: [
           ...?actions,
           TextButton(
-            onPressed: (() => Get.back(result: false)),
+            onPressed: () => Get.back(result: false),
             child: Text(cancel.isEmpty ? "取消" : cancel),
           ),
-          TextButton(
-            onPressed: (() => Get.back(result: true)),
+          FilledButton(
+            onPressed: () => Get.back(result: true),
             child: Text(confirm.isEmpty ? "确定" : confirm),
           ),
         ],
       ),
+      barrierColor: Colors.black.withValues(alpha: 0.36),
     );
     return result ?? false;
   }
@@ -89,22 +107,37 @@ class Utils {
   /// - `content` 内容
   /// - `title` 弹窗标题
   /// - `confirm` 确认按钮内容，留空为确定
-  static Future<bool> showMessageDialog(String content,
-      {String title = '', String confirm = '', bool selectable = false}) async {
-    var result = await Get.dialog(
-      AlertDialog(
-        title: Text(title),
-        content: Padding(
-          padding: AppStyle.edgeInsetsV12,
-          child: selectable ? SelectableText(content) : Text(content),
+  static Future<bool> showMessageDialog(
+    String content, {
+    String title = '',
+    String confirm = '',
+    bool selectable = false,
+  }) async {
+    var result = await Get.dialog<bool>(
+      _buildGlassDialogShell(
+        title: title,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 380),
+          child: SingleChildScrollView(
+            child: selectable
+                ? SelectableText(
+                    content,
+                    style: const TextStyle(fontSize: 14.5, height: 1.5),
+                  )
+                : Text(
+                    content,
+                    style: const TextStyle(fontSize: 14.5, height: 1.5),
+                  ),
+          ),
         ),
         actions: [
-          TextButton(
-            onPressed: (() => Get.back(result: true)),
+          FilledButton(
+            onPressed: () => Get.back(result: true),
             child: Text(confirm.isEmpty ? "确定" : confirm),
           ),
         ],
       ),
+      barrierColor: Colors.black.withValues(alpha: 0.36),
     );
     return result ?? false;
   }
@@ -117,70 +150,59 @@ class Utils {
     bool useSystem = false,
   }) {
     SmartDialog.show(
-      alignment: Alignment.topRight,
+      alignment: Alignment.centerRight,
       animationBuilder: (controller, child, animationParam) {
-        //从右到左
+        final curved = CurvedAnimation(
+          parent: controller,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        );
         return SlideTransition(
           position: Tween<Offset>(
             begin: const Offset(1, 0),
             end: Offset.zero,
-          ).animate(controller.view),
+          ).animate(curved),
           child: child,
         );
       },
       useSystem: useSystem,
-      maskColor: Colors.transparent,
-      animationTime: const Duration(milliseconds: 200),
-      builder: (context) => Material(
-        color: Get.theme.cardColor,
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(4),
-          bottomLeft: Radius.circular(4),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: SizedBox(
-          width: width + MediaQuery.of(context).padding.right,
-          child: Padding(
-            padding: EdgeInsets.only(
-              right: MediaQuery.of(context).padding.right,
-            ),
-            child: SafeArea(
-              left: false,
-              right: false,
-              child: MediaQuery(
-                data: const MediaQueryData(padding: EdgeInsets.zero),
-                child: Column(
-                  children: [
-                    ListTile(
-                      visualDensity: VisualDensity.compact,
-                      contentPadding: EdgeInsets.zero,
-                      leading: IconButton(
-                        onPressed: () {
-                          SmartDialog.dismiss(status: SmartStatus.allCustom).then(
-                            (value) => onDismiss?.call(),
-                          );
-                        },
-                        icon: const Icon(Icons.arrow_back),
-                      ),
-                      title: Text(
-                        title,
-                        style: Get.textTheme.titleMedium,
-                      ),
-                    ),
-                    Divider(
-                      height: 1,
-                      color: Colors.grey.withAlpha(25),
-                    ),
-                    Expanded(
-                      child: child,
-                    ),
-                  ],
+      maskColor: Colors.black.withValues(alpha: 0.24),
+      animationTime: const Duration(milliseconds: 220),
+      builder: (context) {
+        final mediaPadding = MediaQuery.paddingOf(context);
+        return Padding(
+          padding: EdgeInsets.only(
+            top: mediaPadding.top + 8,
+            bottom: mediaPadding.bottom + 8,
+            right: mediaPadding.right + 8,
+          ),
+          child: SizedBox(
+            width: width,
+            height: double.infinity,
+            child: MediaQuery(
+              data: MediaQuery.of(context).copyWith(padding: EdgeInsets.zero),
+              child: GlassSheetContainer(
+                title: title,
+                isSideDrawer: true,
+                showDragHandle: false,
+                trailing: GlassButton(
+                  sfSymbol: 'xmark',
+                  icon: Remix.close_line,
+                  size: 32,
+                  iconSize: 17,
+                  variant: GlassButtonVariant.regular,
+                  onPressed: () {
+                    SmartDialog.dismiss(status: SmartStatus.allCustom).then(
+                      (_) => onDismiss?.call(),
+                    );
+                  },
                 ),
+                child: child,
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -193,77 +215,80 @@ class Utils {
     bool useSystem = false,
   }) {
     SmartDialog.show(
-      alignment: Alignment.topRight,
+      alignment: Alignment.centerRight,
       animationBuilder: (controller, child, animationParam) {
-        //从右到左
+        final curved = CurvedAnimation(
+          parent: controller,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        );
         return SlideTransition(
           position: Tween<Offset>(
             begin: const Offset(1, 0),
             end: Offset.zero,
-          ).animate(controller.view),
+          ).animate(curved),
           child: child,
         );
       },
       tag: 'sc',
       keepSingle: true,
-      maskColor: Colors.transparent,
-      animationTime: const Duration(milliseconds: 200),
+      maskColor: duration != null ? Colors.transparent : Colors.black.withValues(alpha: 0.24),
+      animationTime: const Duration(milliseconds: 220),
       displayTime: duration != null ? Duration(seconds: duration) : null,
-      builder: (context) => Material(
-        color: duration != null ? Colors.transparent : Get.theme.cardColor,
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(4),
-          bottomLeft: Radius.circular(4),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: SizedBox(
-          width: width + MediaQuery.of(context).padding.right,
-          child: Padding(
+      builder: (context) {
+        final mediaPadding = MediaQuery.paddingOf(context);
+        if (duration != null) {
+          return Padding(
             padding: EdgeInsets.only(
-              right: MediaQuery.of(context).padding.right,
+              top: mediaPadding.top + 8,
+              bottom: mediaPadding.bottom + 8,
+              right: mediaPadding.right + 8,
             ),
-            child: SafeArea(
-              left: false,
-              right: false,
-              child: MediaQuery(
-                data: const MediaQueryData(padding: EdgeInsets.zero),
-                child: Column(
-                  children: [
-                    // hide title when auto-sc
-                    ...(title != null
-                        ? [
-                            ListTile(
-                              visualDensity: VisualDensity.compact,
-                              contentPadding: EdgeInsets.zero,
-                              leading: IconButton(
-                                onPressed: () {
-                                  SmartDialog.dismiss(status: SmartStatus.allCustom).then(
-                                    (value) => onDismiss?.call(),
-                                  );
-                                },
-                                icon: const Icon(Icons.arrow_back),
-                              ),
-                              title: Text(
-                                title,
-                                style: Get.textTheme.titleMedium,
-                              ),
-                            ),
-                            Divider(
-                              height: 1,
-                              color: Colors.grey.withAlpha(25),
-                            ),
-                          ]
-                        : []),
-                    Expanded(
-                      child: child,
-                    ),
-                  ],
-                ),
+            child: Material(
+              color: Colors.transparent,
+              child: SizedBox(
+                width: width,
+                height: double.infinity,
+                child: child,
+              ),
+            ),
+          );
+        }
+        return Padding(
+          padding: EdgeInsets.only(
+            top: mediaPadding.top + 8,
+            bottom: mediaPadding.bottom + 8,
+            right: mediaPadding.right + 8,
+          ),
+          child: SizedBox(
+            width: width,
+            height: double.infinity,
+            child: MediaQuery(
+              data: MediaQuery.of(context).copyWith(padding: EdgeInsets.zero),
+              child: GlassSheetContainer(
+                title: title,
+                isSideDrawer: true,
+                showDragHandle: false,
+                trailing: title != null
+                    ? GlassButton(
+                        sfSymbol: 'xmark',
+                        icon: Remix.close_line,
+                        size: 32,
+                        iconSize: 17,
+                        variant: GlassButtonVariant.regular,
+                        onPressed: () {
+                          SmartDialog.dismiss(status: SmartStatus.allCustom).then(
+                            (_) => onDismiss?.call(),
+                          );
+                        },
+                      )
+                    : null,
+                child: child,
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -278,32 +303,40 @@ class Utils {
   }) async {
     var result = await showModalBottomSheet(
       context: Get.context!,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: 0.36),
+      elevation: 0,
+      isScrollControlled: true,
+      useSafeArea: true,
       constraints: BoxConstraints(
         maxWidth: maxWidth,
       ),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(12),
-          topRight: Radius.circular(12),
-        ),
-      ),
-      builder: (_) => Column(
-        children: [
-          ListTile(
-            contentPadding: const EdgeInsets.only(
-              left: 12,
-            ),
-            title: Text(title),
-            trailing: IconButton(
+      builder: (ctx) {
+        final size = MediaQuery.sizeOf(ctx);
+        final viewInsets = MediaQuery.viewInsetsOf(ctx);
+        final availableHeight = math.max(220.0, size.height - viewInsets.bottom - 96.0);
+        final bodyHeight = math.min(availableHeight * 0.72, math.min(520.0, availableHeight - 72.0));
+        return Padding(
+          padding: EdgeInsets.only(bottom: viewInsets.bottom),
+          child: GlassSheetContainer(
+            title: title,
+            showDragHandle: true,
+            maxHeight: availableHeight,
+            trailing: GlassButton(
+              sfSymbol: 'xmark',
+              icon: Remix.close_line,
+              size: 32,
+              iconSize: 17,
+              variant: GlassButtonVariant.regular,
               onPressed: Get.back,
-              icon: const Icon(Remix.close_line),
+            ),
+            child: SizedBox(
+              height: math.max(180.0, bodyHeight),
+              child: child,
             ),
           ),
-          Expanded(
-            child: child,
-          ),
-        ],
-      ),
+        );
+      },
     );
     return result;
   }
@@ -323,18 +356,19 @@ class Utils {
     List<Widget>? actions,
     TextEditingController? textController,
   }) async {
-    final TextEditingController textEditingController = textController ?? TextEditingController(text: content);
-    var result = await Get.dialog(
-      AlertDialog(
-        title: Text(title),
-        content: Padding(
-          padding: AppStyle.edgeInsetsT12,
+    final bool ownController = textController == null;
+    final TextEditingController textEditingController =
+        textController ?? TextEditingController(text: content);
+    var result = await Get.dialog<String>(
+      _buildGlassDialogShell(
+        title: title,
+        child: Padding(
+          padding: AppStyle.edgeInsetsT4,
           child: TextFormField(
             controller: textEditingController,
             autofocus: true,
             decoration: InputDecoration(
-              border: const OutlineInputBorder(),
-              contentPadding: AppStyle.edgeInsetsA12,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               hintText: hintText ?? title,
             ),
             autovalidateMode: AutovalidateMode.onUserInteraction,
@@ -348,23 +382,24 @@ class Utils {
           ...?actions,
           TextButton(
             onPressed: Get.back,
-            child: const Text("取消"),
+            child: Text(cancel.isEmpty ? "取消" : cancel),
           ),
-          TextButton(
+          FilledButton(
             onPressed: () {
               if (validate != null && !validate(textEditingController.text)) {
                 return;
               }
-
               Get.back(result: textEditingController.text);
             },
-            child: const Text("确定"),
+            child: Text(confirm.isEmpty ? "确定" : confirm),
           ),
         ],
       ),
-      // barrierColor:
-      //     Get.isDarkMode ? Colors.grey.withOpacity(.3) : Colors.black38,
+      barrierColor: Colors.black.withValues(alpha: 0.36),
     );
+    if (ownController) {
+      Future.delayed(const Duration(milliseconds: 350), textEditingController.dispose);
+    }
     return result;
   }
 
@@ -381,22 +416,21 @@ class Utils {
   }) async {
     final controllers = items.map((item) => TextEditingController(text: item.value)).toList();
     final result = await Get.dialog<Map<String, String>>(
-      AlertDialog(
-        title: Text(title),
-        content: SingleChildScrollView(
+      _buildGlassDialogShell(
+        title: title,
+        child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               for (int i = 0; i < items.length; i++) ...[
-                if (i > 0) const SizedBox(height: 12),
+                if (i > 0) AppStyle.vGap12,
                 TextField(
                   controller: controllers[i],
                   autofocus: i == 0,
                   obscureText: items[i].obscureText,
                   keyboardType: items[i].keyboardType,
                   decoration: InputDecoration(
-                    border: const OutlineInputBorder(),
-                    contentPadding: AppStyle.edgeInsetsA12,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                     labelText: items[i].label,
                     hintText: items[i].hintText,
                   ),
@@ -408,11 +442,9 @@ class Utils {
         actions: [
           TextButton(
             onPressed: Get.back,
-            child: Text(
-              cancel.isEmpty ? '取消' : cancel,
-            ),
+            child: Text(cancel.isEmpty ? '取消' : cancel),
           ),
-          TextButton(
+          FilledButton(
             onPressed: () {
               for (int i = 0; i < items.length; i++) {
                 final validate = items[i].validate;
@@ -426,16 +458,17 @@ class Utils {
                 },
               );
             },
-            child: Text(
-              confirm.isEmpty ? '确定' : confirm,
-            ),
+            child: Text(confirm.isEmpty ? '确定' : confirm),
           ),
         ],
       ),
+      barrierColor: Colors.black.withValues(alpha: 0.36),
     );
-    for (final controller in controllers) {
-      controller.dispose();
-    }
+    Future.delayed(const Duration(milliseconds: 350), () {
+      for (final controller in controllers) {
+        controller.dispose();
+      }
+    });
     return result;
   }
 
@@ -444,30 +477,62 @@ class Utils {
     T value, {
     String title = '',
   }) async {
-    var result = await Get.dialog(
-      SimpleDialog(
-        title: Text(title),
-        children: [
-          RadioGroup<T>(
-            groupValue: value,
-            onChanged: (e) {
-              Get.back(result: e);
-            },
-            child: Column(
-              children: contents
-                  .map(
-                    (e) => RadioListTile<T>(
-                      title: Text(e.toString()),
-                      value: e,
+    return await Get.dialog<T>(
+      Builder(builder: (context) {
+        final colorScheme = Theme.of(context).colorScheme;
+        return _buildGlassDialogShell(
+          title: title,
+          padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 380),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: contents.map((e) {
+                  final selected = e == value;
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Material(
+                      color: selected
+                          ? colorScheme.primary.withValues(alpha: 0.12)
+                          : Colors.transparent,
+                      borderRadius: AppStyle.radius12,
+                      child: InkWell(
+                        borderRadius: AppStyle.radius12,
+                        onTap: () => Get.back(result: e),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  e.toString(),
+                                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                                        color: selected ? colorScheme.primary : colorScheme.onSurface,
+                                        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                                      ),
+                                ),
+                              ),
+                              if (selected)
+                                Icon(
+                                  Icons.check_rounded,
+                                  size: 20,
+                                  color: colorScheme.primary,
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
-                  )
-                  .toList(),
+                  );
+                }).toList(),
+              ),
             ),
           ),
-        ],
-      ),
+        );
+      }),
+      barrierColor: Colors.black.withValues(alpha: 0.36),
     );
-    return result;
   }
 
   static Future<T?> showInformationHelpDialog<T>({
@@ -475,19 +540,38 @@ class Utils {
     Widget? title,
     List<Widget>? actions,
   }) async {
-    var result = await Get.dialog(
-      AlertDialog(
-        title: title ?? const Text("帮助"),
-        scrollable: true,
-        content: SingleChildScrollView(child: ListBody(children: content)),
+    final String? titleText = title is Text ? title.data : (title == null ? "帮助" : null);
+    var result = await Get.dialog<T>(
+      _buildGlassDialogShell(
+        title: titleText,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 420),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (title != null && titleText == null) ...[
+                  DefaultTextStyle.merge(
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                    child: title,
+                  ),
+                  AppStyle.vGap12,
+                ],
+                ...content,
+              ],
+            ),
+          ),
+        ),
         actions: actions ??
             [
-              TextButton(
+              FilledButton(
                 onPressed: Get.back,
                 child: const Text("确定"),
               ),
             ],
       ),
+      barrierColor: Colors.black.withValues(alpha: 0.36),
     );
     return result;
   }
@@ -512,30 +596,62 @@ class Utils {
     T value, {
     String title = '',
   }) async {
-    var result = await Get.dialog(
-      SimpleDialog(
-        title: Text(title),
-        children: [
-          RadioGroup<T>(
-            groupValue: value,
-            onChanged: (e) {
-              Get.back(result: e);
-            },
-            child: Column(
-              children: contents.keys
-                  .map(
-                    (e) => RadioListTile<T>(
-                      title: Text((contents[e] ?? '-').tr),
-                      value: e,
+    return await Get.dialog<T>(
+      Builder(builder: (context) {
+        final colorScheme = Theme.of(context).colorScheme;
+        return _buildGlassDialogShell(
+          title: title,
+          padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 380),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: contents.keys.map((e) {
+                  final selected = e == value;
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Material(
+                      color: selected
+                          ? colorScheme.primary.withValues(alpha: 0.12)
+                          : Colors.transparent,
+                      borderRadius: AppStyle.radius12,
+                      child: InkWell(
+                        borderRadius: AppStyle.radius12,
+                        onTap: () => Get.back(result: e),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  (contents[e] ?? '-').tr,
+                                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                                        color: selected ? colorScheme.primary : colorScheme.onSurface,
+                                        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                                      ),
+                                ),
+                              ),
+                              if (selected)
+                                Icon(
+                                  Icons.check_rounded,
+                                  size: 20,
+                                  color: colorScheme.primary,
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
-                  )
-                  .toList(),
+                  );
+                }).toList(),
+              ),
             ),
           ),
-        ],
-      ),
+        );
+      }),
+      barrierColor: Colors.black.withValues(alpha: 0.36),
     );
-    return result;
   }
 
   static void checkUpdate({bool showMsg = false}) async {
@@ -545,48 +661,34 @@ class Utils {
       var versionInfo = await request.checkUpdate();
       if (versionInfo.versionNum > currentVer) {
         Get.dialog(
-          AlertDialog(
-            title: Text(
-              "发现新版本 ${versionInfo.version}",
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 18),
+          _buildGlassDialogShell(
+            title: "发现新版本 ${versionInfo.version}",
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 320),
+              child: SingleChildScrollView(
+                child: Text(
+                  versionInfo.versionDesc,
+                  style: const TextStyle(fontSize: 14.5, height: 1.5),
+                ),
+              ),
             ),
-            content: Text(
-              versionInfo.versionDesc,
-              style: const TextStyle(fontSize: 14, height: 1.4),
-            ),
-            actionsPadding: AppStyle.edgeInsetsH12,
             actions: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: TextButton(
-                      onPressed: () {
-                        Get.back();
-                      },
-                      child: const Text("取消"),
-                    ),
-                  ),
-                  AppStyle.hGap12,
-                  Expanded(
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        elevation: 0,
-                      ),
-                      onPressed: () {
-                        launchUrlString(
-                          versionInfo.downloadUrl,
-                          mode: LaunchMode.externalApplication,
-                        );
-                      },
-                      child: const Text("更新"),
-                    ),
-                  ),
-                ],
+              TextButton(
+                onPressed: Get.back,
+                child: const Text("稍后再说"),
+              ),
+              FilledButton(
+                onPressed: () {
+                  launchUrlString(
+                    versionInfo.downloadUrl,
+                    mode: LaunchMode.externalApplication,
+                  );
+                },
+                child: const Text("立即更新"),
               ),
             ],
           ),
+          barrierColor: Colors.black.withValues(alpha: 0.36),
         );
       } else {
         if (showMsg) {

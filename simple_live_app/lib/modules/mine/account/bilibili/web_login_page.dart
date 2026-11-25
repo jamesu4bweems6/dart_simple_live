@@ -1,7 +1,8 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:get/get.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:simple_live_app/modules/mine/account/bilibili/web_login_controller.dart';
+import 'package:simple_live_app/widgets/glass/glass_widgets.dart';
 
 class BiliBiliWebLoginPage extends GetView<BiliBiliWebLoginController> {
   const BiliBiliWebLoginPage({super.key});
@@ -9,13 +10,27 @@ class BiliBiliWebLoginPage extends GetView<BiliBiliWebLoginController> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text("哔哩哔哩账号登录"),
+      appBar: GlassHeaderBar(
+        titleText: "哔哩哔哩登录",
         actions: [
-          TextButton.icon(
+          GlassButton(
+            sfSymbol: 'arrow.clockwise',
+            icon: Icons.refresh_rounded,
+            size: 36,
+            iconSize: 17,
+            tooltip: "刷新页面",
+            onPressed: () {
+              controller.webViewController?.reload();
+            },
+          ),
+          GlassButton(
+            sfSymbol: 'qrcode',
+            icon: Icons.qr_code_rounded,
+            label: "扫码",
+            size: 36,
+            iconSize: 17,
+            tooltip: "切换为二维码登录",
             onPressed: controller.toQRLogin,
-            icon: const Icon(Icons.qr_code),
-            label: const Text("二维码登录"),
           ),
         ],
       ),
@@ -28,7 +43,7 @@ class BiliBiliWebLoginPage extends GetView<BiliBiliWebLoginController> {
           useShouldOverrideUrlLoading: true,
         ),
         shouldOverrideUrlLoading: (webController, navigationAction) async {
-          var uri = navigationAction.request.url;
+          final uri = navigationAction.request.url;
           if (uri == null) {
             return NavigationActionPolicy.ALLOW;
           }

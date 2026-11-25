@@ -1,13 +1,16 @@
 import 'package:flutter/foundation.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:remixicon/remixicon.dart';
 import 'package:simple_live_app/app/app_style.dart';
 import 'package:simple_live_app/app/log.dart';
 import 'package:simple_live_app/app/utils.dart';
+import 'package:simple_live_app/modules/settings/appstyle_settings/appstyle_setting_contorller.dart';
 import 'package:simple_live_app/routes/route_path.dart';
 import 'package:simple_live_app/services/signalr_service.dart';
+import 'package:simple_live_app/widgets/glass/glass_widgets.dart';
+import 'package:simple_live_app/widgets/settings/settings_action.dart';
+import 'package:simple_live_app/widgets/settings/settings_card.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
 class MinePage extends StatelessWidget {
@@ -15,240 +18,198 @@ class MinePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: Get.isDarkMode
-          ? SystemUiOverlayStyle.light.copyWith(
-              systemNavigationBarColor: Colors.transparent,
-            )
-          : SystemUiOverlayStyle.dark.copyWith(
-              systemNavigationBarColor: Colors.transparent,
-            ),
-      child: SafeArea(
-        child: ListView(
-          padding: AppStyle.edgeInsetsA4,
-          children: [
-            AppStyle.vGap12,
-            ListTile(
-              leading: Image.asset(
-                'assets/images/logo.png',
-                width: 56,
-                height: 56,
-              ),
-              title: const Text(
-                "Slive",
-                style: TextStyle(height: 1.0),
-              ),
-              subtitle: const Text("我就默默看你表演"),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () {
-                Get.dialog(AboutDialog(
-                  applicationIcon: Image.asset(
-                    'assets/images/logo.png',
-                    width: 48,
-                    height: 48,
-                  ),
-                  applicationName: "Slive",
-                  applicationVersion: "我就默默看你表演",
-                  applicationLegalese: "Ver ${Utils.packageInfo.version}",
-                ));
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isPortrait = MediaQuery.orientationOf(context) == Orientation.portrait;
+    final topInset = GlassPlatform.useNativeGlass ? GlassHeaderBar.topContentInset(context) : 12.0;
+    final bottomInset =
+        isPortrait ? GlassHeaderBar.bottomTabBarInset(context) : MediaQuery.paddingOf(context).bottom + 24;
+
+    return Scaffold(
+      extendBodyBehindAppBar: GlassPlatform.useNativeGlass,
+      appBar: GlassHeaderBar(
+        titleText: "我的",
+        showBackButton: false,
+        actions: [
+          Obx(() {
+            final styleController = AppStyleSettingController.instance;
+            final mode = styleController.themeMode.value;
+            final isDark = mode == 2 || (mode == 0 && theme.brightness == Brightness.dark);
+            return GlassButton(
+              sfSymbol: isDark ? 'sun.max' : 'moon.stars',
+              icon: isDark ? Remix.sun_line : Remix.moon_line,
+              size: 38,
+              iconSize: 18,
+              tooltip: isDark ? "切换到浅色模式" : "切换到深色模式",
+              onPressed: () {
+                styleController.setTheme(isDark ? 1 : 2);
               },
-            ),
-            Divider(
-              indent: 12,
-              endIndent: 12,
-              color: Colors.grey.withAlpha(25),
-            ),
-            _buildCard(
-              context,
+            );
+          }),
+        ],
+      ),
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(16, topInset, 16, bottomInset),
+        children: [
+          _buildBrandCard(context, theme, colorScheme),
+          AppStyle.sectionHeader(context, "常用功能"),
+          SettingsCard(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                ListTile(
-                  leading: const Icon(Remix.history_line),
-                  title: const Text("观看记录"),
-                  trailing: const Icon(
-                    Icons.chevron_right,
-                    color: Colors.grey,
+                SettingsAction(
+                  leading: _buildIconBadge(
+                    context,
+                    icon: Remix.account_circle_line,
+                    color: const Color(0xFF3498DB),
                   ),
-                  onTap: () {
-                    Get.toNamed(RoutePath.kHistory);
-                  },
+                  title: "账号管理",
+                  subtitle: "平台账号登录与配置",
+                  onTap: () => Get.toNamed(RoutePath.kSettingsAccount),
+                ),
+                AppStyle.divider,
+                SettingsAction(
+                  leading: _buildIconBadge(
+                    context,
+                    icon: Remix.history_line,
+                    color: const Color(0xFF26A69A),
+                  ),
+                  title: "观看记录",
+                  onTap: () => Get.toNamed(RoutePath.kHistory),
+                ),
+                AppStyle.divider,
+                SettingsAction(
+                  leading: _buildIconBadge(
+                    context,
+                    icon: Remix.link,
+                    color: const Color(0xFFFF9800),
+                  ),
+                  title: "链接解析",
+                  onTap: () => Get.toNamed(RoutePath.kTools),
+                ),
+                AppStyle.divider,
+                SettingsAction(
+                  leading: _buildIconBadge(
+                    context,
+                    icon: Remix.device_line,
+                    color: const Color(0xFF7E57C2),
+                  ),
+                  title: "数据同步",
+                  onTap: () => Get.toNamed(RoutePath.kSync),
                 ),
               ],
             ),
-            Divider(
-              indent: 12,
-              endIndent: 12,
-              color: Colors.grey.withAlpha(25),
-            ),
-            ListTile(
-              leading: const Icon(Remix.account_circle_line),
-              title: const Text("平台配置"),
-              trailing: const Icon(
-                Icons.chevron_right,
-                color: Colors.grey,
-              ),
-              onTap: () {
-                Get.toNamed(RoutePath.kSettingsAccount);
-              },
-            ),
-            Divider(
-              indent: 12,
-              endIndent: 12,
-              color: Colors.grey.withAlpha(25),
-            ),
-            ListTile(
-              leading: const Icon(Icons.devices),
-              title: const Text("数据同步"),
-              trailing: const Icon(
-                Icons.chevron_right,
-                color: Colors.grey,
-              ),
-              onTap: () {
-                Get.toNamed(RoutePath.kSync);
-              },
-            ),
-            Divider(
-              indent: 12,
-              endIndent: 12,
-              color: Colors.grey.withAlpha(25),
-            ),
-            ListTile(
-              leading: const Icon(Remix.link),
-              title: const Text("链接解析"),
-              trailing: const Icon(
-                Icons.chevron_right,
-                color: Colors.grey,
-              ),
-              onTap: () {
-                Get.toNamed(RoutePath.kTools);
-              },
-            ),
-            Divider(
-              indent: 12,
-              endIndent: 12,
-              color: Colors.grey.withAlpha(25),
-            ),
-            _buildCard(
-              context,
+          ),
+          AppStyle.sectionHeader(context, "偏好设置"),
+          SettingsCard(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                ListTile(
-                  leading: const Icon(Remix.moon_line),
-                  title: const Text("外观设置"),
-                  trailing: const Icon(
-                    Icons.chevron_right,
-                    color: Colors.grey,
+                SettingsAction(
+                  leading: _buildIconBadge(
+                    context,
+                    icon: Remix.palette_line,
+                    color: const Color(0xFFEC407A),
                   ),
-                  onTap: () {
-                    Get.toNamed(RoutePath.kAppstyleSetting);
-                  },
+                  title: "外观设置",
+                  onTap: () => Get.toNamed(RoutePath.kAppstyleSetting),
                 ),
-                ListTile(
-                  leading: const Icon(Remix.home_2_line),
-                  title: const Text("主页设置"),
-                  trailing: const Icon(
-                    Icons.chevron_right,
-                    color: Colors.grey,
+                AppStyle.divider,
+                SettingsAction(
+                  leading: _buildIconBadge(
+                    context,
+                    icon: Remix.home_2_line,
+                    color: const Color(0xFF42A5F5),
                   ),
-                  onTap: () {
-                    Get.toNamed(RoutePath.kSettingsIndexed);
-                  },
+                  title: "首页设置",
+                  onTap: () => Get.toNamed(RoutePath.kSettingsIndexed),
                 ),
-                ListTile(
-                  leading: const Icon(Remix.play_circle_line),
-                  title: const Text("直播设置"),
-                  trailing: const Icon(
-                    Icons.chevron_right,
-                    color: Colors.grey,
+                AppStyle.divider,
+                SettingsAction(
+                  leading: _buildIconBadge(
+                    context,
+                    icon: Remix.heart_line,
+                    color: const Color(0xFFEF5350),
                   ),
-                  onTap: () {
-                    Get.toNamed(RoutePath.kSettingsPlay);
-                  },
+                  title: "关注设置",
+                  onTap: () => Get.toNamed(RoutePath.kSettingsFollow),
                 ),
-                ListTile(
-                  leading: const Icon(Remix.text),
-                  title: const Text("弹幕设置"),
-                  trailing: const Icon(
-                    Icons.chevron_right,
-                    color: Colors.grey,
+                AppStyle.divider,
+                SettingsAction(
+                  leading: _buildIconBadge(
+                    context,
+                    icon: Remix.play_circle_line,
+                    color: const Color(0xFF26C6DA),
                   ),
-                  onTap: () {
-                    Get.toNamed(RoutePath.kSettingsDanmu);
-                  },
+                  title: "播放设置",
+                  onTap: () => Get.toNamed(RoutePath.kSettingsPlay),
                 ),
-                ListTile(
-                  leading: const Icon(Remix.timer_2_line),
-                  title: const Text("定时关闭"),
-                  trailing: const Icon(
-                    Icons.chevron_right,
-                    color: Colors.grey,
+                AppStyle.divider,
+                SettingsAction(
+                  leading: _buildIconBadge(
+                    context,
+                    icon: Remix.chat_4_line,
+                    color: const Color(0xFF66BB6A),
                   ),
-                  onTap: () {
-                    Get.toNamed(RoutePath.kSettingsAutoExit);
-                  },
+                  title: "弹幕设置",
+                  onTap: () => Get.toNamed(RoutePath.kSettingsDanmu),
                 ),
-                ListTile(
-                  leading: const Icon(Remix.apps_line),
-                  title: const Text("其他设置"),
-                  trailing: const Icon(
-                    Icons.chevron_right,
-                    color: Colors.grey,
+                AppStyle.divider,
+                SettingsAction(
+                  leading: _buildIconBadge(
+                    context,
+                    icon: Remix.timer_2_line,
+                    color: const Color(0xFFFFA726),
                   ),
-                  onTap: () {
-                    Get.toNamed(RoutePath.kSettingsOther);
-                  },
+                  title: "定时关闭",
+                  onTap: () => Get.toNamed(RoutePath.kSettingsAutoExit),
                 ),
-                ListTile(
-                  leading: const Icon(Remix.safe_2_fill),
-                  title: const Text("安全设置"),
-                  trailing: const Icon(
-                    Icons.chevron_right,
-                    color: Colors.grey,
-                  ),
-                  onTap: () {
-                    Get.toNamed(RoutePath.kSettingsSafe);
-                  },
-                ),
-                if (kDebugMode)
-                  ListTile(
-                    leading: const Icon(Remix.apps_line),
-                    title: const Text("测试"),
-                    trailing: const Icon(
-                      Icons.chevron_right,
-                      color: Colors.grey,
-                    ),
-                    onTap: () async {
-                      SignalRService signalRService = SignalRService();
-                      await signalRService.connect();
-                      //Get.toNamed(RoutePath.kTest);
-                      var room = await signalRService.createRoom();
-                      Log.logPrint(room);
-                    },
-                  ),
               ],
             ),
-            Divider(
-              indent: 12,
-              endIndent: 12,
-              color: Colors.grey.withAlpha(25),
-            ),
-            _buildCard(
-              context,
+          ),
+          AppStyle.sectionHeader(context, "安全与关于"),
+          SettingsCard(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                const ListTile(
-                  leading: Icon(Remix.error_warning_line),
-                  title: Text("免责声明"),
-                  trailing: Icon(
-                    Icons.chevron_right,
-                    color: Colors.grey,
+                SettingsAction(
+                  leading: _buildIconBadge(
+                    context,
+                    icon: Remix.shield_keyhole_line,
+                    color: const Color(0xFF5C6BC0),
                   ),
-                  onTap: Utils.showStatement,
+                  title: "安全设置",
+                  onTap: () => Get.toNamed(RoutePath.kSettingsSafe),
                 ),
-                ListTile(
-                  leading: const Icon(Remix.github_line),
-                  title: const Text("开源主页"),
-                  trailing: const Icon(
-                    Icons.chevron_right,
-                    color: Colors.grey,
+                AppStyle.divider,
+                SettingsAction(
+                  leading: _buildIconBadge(
+                    context,
+                    icon: Remix.settings_3_line,
+                    color: const Color(0xFF78909C),
                   ),
+                  title: "其他设置",
+                  onTap: () => Get.toNamed(RoutePath.kSettingsOther),
+                ),
+                AppStyle.divider,
+                SettingsAction(
+                  leading: _buildIconBadge(
+                    context,
+                    icon: Remix.upload_2_line,
+                    color: const Color(0xFF29B6F6),
+                  ),
+                  title: "检查更新",
+                  value: "v${Utils.packageInfo.version}",
+                  onTap: () => Utils.checkUpdate(showMsg: true),
+                ),
+                AppStyle.divider,
+                SettingsAction(
+                  leading: _buildIconBadge(
+                    context,
+                    icon: Remix.github_line,
+                    color: colorScheme.onSurface,
+                  ),
+                  title: "开源主页",
                   onTap: () {
                     launchUrlString(
                       "https://github.com/slotsun/dart_simple_live",
@@ -256,44 +217,212 @@ class MinePage extends StatelessWidget {
                     );
                   },
                 ),
-                ListTile(
-                  leading: const Icon(Remix.upload_2_line),
-                  title: const Text("检查更新"),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text("Ver ${Utils.packageInfo.version}"),
-                      AppStyle.hGap4,
-                      const Icon(
-                        Icons.chevron_right,
-                        color: Colors.grey,
-                      ),
-                    ],
+                AppStyle.divider,
+                SettingsAction(
+                  leading: _buildIconBadge(
+                    context,
+                    icon: Remix.error_warning_line,
+                    color: const Color(0xFFFF7043),
                   ),
-                  onTap: () {
-                    Utils.checkUpdate(showMsg: true);
-                  },
+                  title: "免责声明",
+                  onTap: Utils.showStatement,
                 ),
+                if (kDebugMode) ...[
+                  AppStyle.divider,
+                  SettingsAction(
+                    leading: _buildIconBadge(
+                      context,
+                      icon: Remix.bug_line,
+                      color: const Color(0xFFAB47BC),
+                    ),
+                    title: "测试 (Debug)",
+                    onTap: () async {
+                      final signalRService = SignalRService();
+                      await signalRService.connect();
+                      final room = await signalRService.createRoom();
+                      Log.logPrint(room);
+                    },
+                  ),
+                ],
               ],
             ),
-          ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBrandCard(
+    BuildContext context,
+    ThemeData theme,
+    ColorScheme colorScheme,
+  ) {
+    return SettingsCard(
+      child: InkWell(
+        onTap: () => _showAboutDialog(context),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  borderRadius: AppStyle.radius14,
+                  border: Border.all(
+                    color: AppStyle.groupedCardBorderColor(context),
+                    width: 0.75,
+                  ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Image.asset(
+                  'assets/images/logo.png',
+                  width: 52,
+                  height: 52,
+                  fit: BoxFit.cover,
+                ),
+              ),
+              AppStyle.hGap16,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          "Slive",
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        AppStyle.hGap8,
+                        GlassBadge(
+                          backgroundColor: colorScheme.primary.withValues(alpha: 0.14),
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          child: Text(
+                            "v${Utils.packageInfo.version}",
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: colorScheme.primary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      "我就默默看你表演",
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildCard(BuildContext context, {required List<Widget> children}) {
-    return Theme(
-      data: Theme.of(context).copyWith(
-        listTileTheme: ListTileThemeData(
-          shape: RoundedRectangleBorder(borderRadius: AppStyle.radius8),
+  Widget _buildIconBadge(
+    BuildContext context, {
+    required IconData icon,
+    required Color color,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      width: 32,
+      height: 32,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: isDark ? 0.2 : 0.12),
+        borderRadius: BorderRadius.circular(9),
+      ),
+      child: Center(
+        child: Icon(
+          icon,
+          size: 18,
+          color: color,
         ),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: children,
+    );
+  }
+
+  void _showAboutDialog(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    Get.dialog(
+      GlassDialogContainer(
+        actions: [
+          TextButton(
+            onPressed: () {
+              Get.back();
+              showLicensePage(
+                context: context,
+                applicationName: "Slive",
+                applicationVersion: "Ver ${Utils.packageInfo.version}",
+                applicationIcon: Padding(
+                  padding: AppStyle.edgeInsetsV8,
+                  child: Image.asset(
+                    'assets/images/logo.png',
+                    width: 48,
+                    height: 48,
+                  ),
+                ),
+              );
+            },
+            child: const Text("开源许可"),
+          ),
+          FilledButton(
+            onPressed: Get.back,
+            child: const Text("确定"),
+          ),
+        ],
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ClipRRect(
+              borderRadius: AppStyle.radius16,
+              child: Image.asset(
+                'assets/images/logo.png',
+                width: 64,
+                height: 64,
+              ),
+            ),
+            AppStyle.vGap12,
+            Text(
+              "Slive",
+              style: theme.textTheme.titleLarge,
+            ),
+            AppStyle.vGap4,
+            Text(
+              "我就默默看你表演",
+              style: theme.textTheme.bodySmall,
+            ),
+            AppStyle.vGap8,
+            GlassBadge(
+              backgroundColor: colorScheme.primary.withValues(alpha: 0.14),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              child: Text(
+                "Ver ${Utils.packageInfo.version}",
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: colorScheme.primary,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
+      barrierColor: Colors.black.withValues(alpha: 0.36),
     );
   }
 }

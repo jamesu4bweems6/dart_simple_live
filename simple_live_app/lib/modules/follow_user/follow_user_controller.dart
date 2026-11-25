@@ -2,9 +2,11 @@
 
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:remixicon/remixicon.dart';
+import 'package:simple_live_app/app/app_style.dart';
 import 'package:simple_live_app/app/constant.dart';
 import 'package:simple_live_app/app/controller/app_settings_controller.dart';
 import 'package:simple_live_app/app/controller/base_controller.dart';
@@ -13,7 +15,11 @@ import 'package:simple_live_app/app/utils.dart';
 import 'package:simple_live_app/models/db/follow_user.dart';
 import 'package:simple_live_app/models/db/follow_user_tag.dart';
 import 'package:simple_live_app/routes/app_navigation.dart';
+import 'package:simple_live_app/routes/route_path.dart';
 import 'package:simple_live_app/services/follow_service.dart';
+import 'package:simple_live_app/widgets/glass/glass_widgets.dart';
+import 'package:simple_live_app/widgets/settings/settings_action.dart';
+import 'package:simple_live_app/widgets/settings/settings_card.dart';
 
 class FollowUserController extends BasePageController<FollowUser> {
   StreamSubscription<dynamic>? onUpdatedIndexedStream;
@@ -97,7 +103,8 @@ class FollowUserController extends BasePageController<FollowUser> {
   void filterData() {
     bool hideOffline = AppSettingsController.instance.hideOfflineFollow.value;
 
-    FollowService.instance.filterDataByTag(filterMode.value, hideOffline: hideOffline);
+    FollowService.instance
+        .filterDataByTag(filterMode.value, hideOffline: hideOffline);
     list.assignAll(FollowService.instance.curTagFollowList);
   }
 
@@ -115,11 +122,17 @@ class FollowUserController extends BasePageController<FollowUser> {
 
   // 用户自定义顺序dialog
   Future<void> showSortDialog() async {
-    var res = await Utils.showMapOptionDialog(sortMap, sortMethod.value, title: "排序方式");
+    var res = await Utils.showMapOptionDialog(
+      sortMap,
+      sortMethod.value,
+      title: "排序方式",
+    );
     if (res != null) {
       sortMethod.value = res;
       AppSettingsController.instance.setFollowSortMethod(sortMethod.value);
-      if (filterMode.value.tag == "未开播" || filterMode.value.tag == "全部" || filterMode.value.tag == "直播中") {
+      if (filterMode.value.tag == "未开播" ||
+          filterMode.value.tag == "全部" ||
+          filterMode.value.tag == "直播中") {
         FollowService.instance.liveListSort();
       }
       filterData();
@@ -132,7 +145,10 @@ class FollowUserController extends BasePageController<FollowUser> {
   }
 
   void removeFollow(FollowUser follow) async {
-    var result = await Utils.showAlertDialog("确定要取消关注${follow.userName}吗?", title: "取消关注");
+    var result = await Utils.showAlertDialog(
+      "确定要取消关注${follow.userName}吗?",
+      title: "取消关注",
+    );
     if (!result) {
       return;
     }
@@ -161,120 +177,356 @@ class FollowUserController extends BasePageController<FollowUser> {
     await FollowService.instance.updateFollowUserTag(followUserTag);
   }
 
-  // 弹出底部菜单栏
-  void showBottomMenu(FollowUser item) {
-    Get.bottomSheet(
-      SafeArea(
-        child: Wrap(
-          children: [
-            ListTile(
-              leading: const Icon(Remix.price_tag_3_line),
-              title: const Text('设置标签'),
-              onTap: () {
-                Get.back();
-                setFollowTagDialog(item);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Remix.information_line),
-              title: const Text('查看详情'),
-              onTap: () {
-                Get.back();
-                AppNavigator.toFollowInfo(item);
-              },
-            ),
-          ],
-        ),
-      ),
-      backgroundColor: Get.theme.cardColor,
-    );
-  }
+  // 更多与设置底部弹窗
+  void showMoreMenu(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: 0.36),
+      elevation: 0,
+      isScrollControlled: true,
+      useSafeArea: true,
+      constraints: const BoxConstraints(maxWidth: 600),
+      builder: (ctx) {
+        final currentStyle =
+            followStyleMap[AppSettingsController.instance.followStyleNotGrid.value] ??
+                '卡片模式';
+        final currentSort = sortMap[sortMethod.value] ?? '观看时长';
 
-  void setFollowTagDialog(FollowUser follow) {
-    /// 控制单选ui
-    List<FollowUserTag> copiedList = [
-      tagList.first,
-      ...tagList.skip(3),
-    ];
-    Rx<FollowUserTag> checkTag = tagList.indexOf(filterMode.value) < 3 ? copiedList.first.obs : filterMode.value.obs;
-    final ScrollController scrollController = ScrollController();
-    Get.dialog(
-      AlertDialog(
-        contentPadding: const EdgeInsets.all(16.0),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12.0),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // 标题栏
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        return GlassSheetContainer(
+          title: '关注选项',
+          showDragHandle: true,
+          maxHeight: MediaQuery.sizeOf(ctx).height * 0.78,
+          trailing: GlassButton(
+            sfSymbol: 'xmark',
+            icon: Remix.close_line,
+            size: 32,
+            iconSize: 17,
+            variant: GlassButtonVariant.regular,
+            onPressed: Get.back,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  '设置标签',
-                  style: TextStyle(
-                    fontSize: 18,
+                SettingsCard(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SettingsAction(
+                        leading: const Icon(Remix.heart_line),
+                        title: '关注设置',
+                        onTap: () {
+                          Get.back();
+                          Get.toNamed(RoutePath.kSettingsFollow);
+                        },
+                      ),
+                      AppStyle.divider,
+                      SettingsAction(
+                        leading: const Icon(Remix.blender_line),
+                        title: '模式切换',
+                        value: currentStyle,
+                        onTap: () {
+                          Get.back();
+                          showFollowStyleDialog();
+                        },
+                      ),
+                      AppStyle.divider,
+                      SettingsAction(
+                        leading: const Icon(Remix.sort_asc),
+                        title: '按序排列',
+                        value: currentSort,
+                        onTap: () {
+                          Get.back();
+                          showSortDialog();
+                        },
+                      ),
+                    ],
                   ),
                 ),
-                IconButton(
-                  icon: const Icon(
-                    Icons.check,
+                AppStyle.vGap12,
+                SettingsCard(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SettingsAction(
+                        leading: const Icon(Remix.save_2_line),
+                        title: '导出文件',
+                        onTap: () {
+                          Get.back();
+                          FollowService.instance.exportFile();
+                        },
+                      ),
+                      AppStyle.divider,
+                      SettingsAction(
+                        leading: const Icon(Remix.folder_open_line),
+                        title: '导入文件',
+                        onTap: () {
+                          Get.back();
+                          FollowService.instance.inputFile();
+                        },
+                      ),
+                      AppStyle.divider,
+                      SettingsAction(
+                        leading: const Icon(Remix.text),
+                        title: '导出文本',
+                        onTap: () {
+                          Get.back();
+                          FollowService.instance.exportText();
+                        },
+                      ),
+                      AppStyle.divider,
+                      SettingsAction(
+                        leading: const Icon(Remix.file_text_line),
+                        title: '导入文本',
+                        onTap: () {
+                          Get.back();
+                          FollowService.instance.inputText();
+                        },
+                      ),
+                    ],
                   ),
-                  onPressed: () {
-                    setFollowTag(follow, checkTag.value);
-                    Get.back();
-                  },
+                ),
+                AppStyle.vGap12,
+                SettingsCard(
+                  child: SettingsAction(
+                    leading: const Icon(Remix.trophy_line),
+                    title: '赛事订阅',
+                    onTap: () {
+                      Get.back();
+                      SmartDialog.showToast("此功能暂未开放！敬请期待！");
+                    },
+                  ),
                 ),
               ],
             ),
-            const Divider(),
-            Obx(
-              () {
-                int selectedIndex = copiedList.indexOf(checkTag.value);
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (selectedIndex >= 0) {
-                    scrollController.animateTo(
-                      selectedIndex * 60.0, // 假设每项高度为 60
-                      duration: const Duration(milliseconds: 300),
-                      curve: Curves.easeInOut,
-                    );
-                  }
-                });
-                return SizedBox(
-                  height: 300,
-                  width: 300,
-                  child: RadioGroup<FollowUserTag>(
-                    groupValue: checkTag.value,
-                    onChanged: (value) {
-                      checkTag.value = value!;
-                    },
-                    child: ListView.builder(
-                      controller: scrollController,
-                      itemCount: copiedList.length,
-                      itemBuilder: (context, index) {
-                        var tagItem = copiedList[index];
-                        return Container(
-                          decoration: BoxDecoration(
-                            border: Border(
-                              bottom: BorderSide(color: Colors.grey.shade300, width: 1.0),
+          ),
+        );
+      },
+    );
+  }
+
+  // 弹出底部菜单栏
+  void showBottomMenu(FollowUser item) {
+    final ctx = Get.context;
+    if (ctx == null) return;
+    final displayName =
+        item.remark?.isNotEmpty == true ? item.remark! : item.userName;
+
+    showModalBottomSheet(
+      context: ctx,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: 0.36),
+      elevation: 0,
+      isScrollControlled: true,
+      useSafeArea: true,
+      constraints: const BoxConstraints(maxWidth: 600),
+      builder: (sheetCtx) {
+        final colorScheme = Theme.of(sheetCtx).colorScheme;
+        return GlassSheetContainer(
+          title: displayName,
+          showDragHandle: true,
+          trailing: GlassButton(
+            sfSymbol: 'xmark',
+            icon: Remix.close_line,
+            size: 32,
+            iconSize: 17,
+            variant: GlassButtonVariant.regular,
+            onPressed: Get.back,
+          ),
+          child: SettingsCard(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SettingsAction(
+                  leading: const Icon(Remix.price_tag_3_line),
+                  title: '设置标签',
+                  value: item.tag,
+                  onTap: () {
+                    Get.back();
+                    setFollowTagDialog(item);
+                  },
+                ),
+                AppStyle.divider,
+                SettingsAction(
+                  leading: const Icon(Remix.information_line),
+                  title: '查看详情',
+                  onTap: () {
+                    Get.back();
+                    AppNavigator.toFollowInfo(item);
+                  },
+                ),
+                AppStyle.divider,
+                InkWell(
+                  onTap: () {
+                    Get.back();
+                    removeFollow(item);
+                  },
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 52),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Remix.dislike_line,
+                            size: 21,
+                            color: colorScheme.error,
+                          ),
+                          AppStyle.hGap12,
+                          Expanded(
+                            child: Text(
+                              '取消关注',
+                              style: Theme.of(sheetCtx)
+                                  .textTheme
+                                  .bodyLarge
+                                  ?.copyWith(color: colorScheme.error),
                             ),
                           ),
-                          child: RadioListTile<FollowUserTag>(
-                            title: Text(tagItem.tag),
-                            value: tagItem,
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> setFollowTagDialog(FollowUser follow) async {
+    final List<FollowUserTag> copiedList = [
+      tagList.first,
+      ...tagList.skip(3),
+    ];
+    final initialTag = copiedList.firstWhereOrNull((t) => t.tag == follow.tag) ??
+        (tagList.indexOf(filterMode.value) < 3
+            ? copiedList.first
+            : filterMode.value);
+    final Rx<FollowUserTag> checkTag = initialTag.obs;
+    final ScrollController scrollController = ScrollController();
+
+    final int initialIndex = copiedList.indexOf(initialTag);
+    if (initialIndex > 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (scrollController.hasClients) {
+          final targetOffset = (initialIndex * 52.0).clamp(
+            0.0,
+            scrollController.position.maxScrollExtent,
+          );
+          scrollController.animateTo(
+            targetOffset,
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+          );
+        }
+      });
+    }
+
+    await Get.dialog(
+      GlassDialogContainer(
+        title: '设置标签',
+        actions: [
+          TextButton(
+            onPressed: Get.back,
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () {
+              setFollowTag(follow, checkTag.value);
+              Get.back();
+            },
+            child: const Text('确定'),
+          ),
+        ],
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 320),
+          child: Obx(() {
+            final currentSelected = checkTag.value;
+            return ListView.separated(
+              controller: scrollController,
+              shrinkWrap: true,
+              itemCount: copiedList.length,
+              separatorBuilder: (context, index) => const SizedBox(height: 6),
+              itemBuilder: (context, index) {
+                final tagItem = copiedList[index];
+                final isSelected = tagItem == currentSelected;
+                final colorScheme = Theme.of(context).colorScheme;
+                final isDark = Theme.of(context).brightness == Brightness.dark;
+
+                return Material(
+                  color: isSelected
+                      ? colorScheme.primary
+                          .withValues(alpha: isDark ? 0.22 : 0.12)
+                      : (isDark
+                          ? Colors.white.withValues(alpha: 0.05)
+                          : colorScheme.surfaceContainerHighest
+                              .withValues(alpha: 0.45)),
+                  borderRadius: AppStyle.radius14,
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () {
+                      checkTag.value = tagItem;
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Remix.price_tag_3_line,
+                            size: 17,
+                            color: isSelected
+                                ? colorScheme.primary
+                                : colorScheme.onSurfaceVariant,
                           ),
-                        );
-                      },
+                          AppStyle.hGap12,
+                          Expanded(
+                            child: Text(
+                              tagItem.tag,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodyLarge
+                                  ?.copyWith(
+                                    fontWeight: isSelected
+                                        ? FontWeight.w600
+                                        : FontWeight.w500,
+                                    color: isSelected
+                                        ? colorScheme.primary
+                                        : colorScheme.onSurface,
+                                  ),
+                            ),
+                          ),
+                          if (isSelected)
+                            Icon(
+                              Icons.check_rounded,
+                              size: 20,
+                              color: colorScheme.primary,
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 );
               },
-            ),
-          ],
+            );
+          }),
         ),
       ),
+      barrierColor: Colors.black.withValues(alpha: 0.36),
     );
+
+    Future.delayed(const Duration(milliseconds: 350), scrollController.dispose);
   }
 
   @override

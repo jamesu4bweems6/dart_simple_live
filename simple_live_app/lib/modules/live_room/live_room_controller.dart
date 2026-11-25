@@ -9,6 +9,7 @@ import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
+import 'package:remixicon/remixicon.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:simple_live_app/app/app_style.dart';
 import 'package:simple_live_app/app/constant.dart';
@@ -33,6 +34,10 @@ import 'package:simple_live_app/services/history_service.dart';
 import 'package:simple_live_app/services/hot_key_service.dart';
 import 'package:simple_live_app/widgets/desktop_refresh_button.dart';
 import 'package:simple_live_app/widgets/follow_user_item.dart';
+import 'package:simple_live_app/widgets/glass/glass_widgets.dart';
+import 'package:simple_live_app/widgets/settings/settings_action.dart';
+import 'package:simple_live_app/widgets/settings/settings_card.dart';
+import 'package:simple_live_app/widgets/settings/settings_switch.dart';
 import 'package:simple_live_app/widgets/superchat_card.dart';
 import 'package:simple_live_core/simple_live_core.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -841,7 +846,7 @@ class LiveRoomController extends PlayerController with WidgetsBindingObserver {
     Utils.showBottomSheet(
       title: "弹幕设置",
       child: ListView(
-        padding: AppStyle.edgeInsetsA12,
+        padding: const EdgeInsets.fromLTRB(4, 4, 4, 16),
         children: [
           DanmuSettingsView(
             danmakuController: danmakuController,
@@ -862,51 +867,134 @@ class LiveRoomController extends PlayerController with WidgetsBindingObserver {
       displayTime: const Duration(seconds: 3),
       maskColor: const Color(0x00000000),
       builder: (context) {
-        return Container(
-          decoration: BoxDecoration(
-            borderRadius: AppStyle.radius12,
-            color: Theme.of(context).cardColor,
-          ),
-          padding: AppStyle.edgeInsetsA4,
-          child: Obx(
-            () => SizedBox(
-              width: 200,
-              child: Slider(
-                min: 0,
-                max: 100,
-                value: AppSettingsController.instance.playerVolume.value,
-                onChanged: (newValue) {
-                  player.setVolume(newValue);
-                  AppSettingsController.instance.setPlayerVolume(newValue);
-                },
+        return GlassSurface(
+          style: GlassStyle.regular,
+          borderRadius: 20,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          child: Obx(() {
+            final vol = AppSettingsController.instance.playerVolume.value;
+            return SizedBox(
+              width: 236,
+              child: Row(
+                children: [
+                  Icon(
+                    vol <= 0 ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+                    size: 18,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                  Expanded(
+                    child: Slider(
+                      min: 0,
+                      max: 100,
+                      value: vol,
+                      onChanged: (newValue) {
+                        player.setVolume(newValue);
+                        AppSettingsController.instance.setPlayerVolume(newValue);
+                      },
+                    ),
+                  ),
+                  SizedBox(
+                    width: 34,
+                    child: Text(
+                      "${vol.round()}%",
+                      textAlign: TextAlign.end,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ),
+            );
+          }),
         );
       },
+    );
+  }
+
+  Widget _buildSheetSelectableItem({
+    required BuildContext context,
+    required String title,
+    required bool selected,
+    required VoidCallback onTap,
+    Widget? badge,
+    Widget? trailingExtra,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Material(
+      color: selected ? colorScheme.primary.withValues(alpha: 0.12) : Colors.transparent,
+      borderRadius: AppStyle.radius12,
+      child: InkWell(
+        borderRadius: AppStyle.radius12,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                                color: selected ? colorScheme.primary : colorScheme.onSurface,
+                                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                              ),
+                        ),
+                      ),
+                      if (badge != null) ...[
+                        AppStyle.hGap8,
+                        badge,
+                      ],
+                    ],
+                  ),
+                ),
+                if (trailingExtra != null) ...[
+                  AppStyle.hGap4,
+                  trailingExtra,
+                ],
+                if (selected) ...[
+                  AppStyle.hGap8,
+                  Icon(
+                    Icons.check_rounded,
+                    size: 20,
+                    color: colorScheme.primary,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
   void showQualitySheet() {
     Utils.showBottomSheet(
       title: "切换清晰度",
-      child: RadioGroup(
-        groupValue: currentQuality,
-        onChanged: (e) async {
-          Get.back();
-          currentQuality = e ?? 0;
-          await getPlayUrl();
+      child: ListView.separated(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        itemCount: qualities.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 4),
+        itemBuilder: (context, i) {
+          final item = qualities[i];
+          return _buildSheetSelectableItem(
+            context: context,
+            title: item.quality,
+            selected: currentQuality == i,
+            onTap: () async {
+              Get.back();
+              currentQuality = i;
+              await getPlayUrl();
+            },
+          );
         },
-        child: ListView.builder(
-          itemCount: qualities.length,
-          itemBuilder: (_, i) {
-            var item = qualities[i];
-            return RadioListTile(
-              value: i,
-              title: Text(item.quality),
-            );
-          },
-        ),
       ),
     );
   }
@@ -914,26 +1002,41 @@ class LiveRoomController extends PlayerController with WidgetsBindingObserver {
   void showPlayUrlsSheet() {
     Utils.showBottomSheet(
       title: "切换线路",
-      child: RadioGroup(
-        groupValue: currentLineIndex,
-        onChanged: (e) {
-          Get.back();
-          //currentLineIndex = i;
-          //setPlayer();
-          changePlayLine(e ?? 0);
-        },
-        child: ListView.builder(
-          itemCount: playUrls.length,
-          itemBuilder: (_, i) {
-            return RadioListTile(
-              value: i,
-              title: Text("线路${i + 1}"),
-              secondary: Text(
-                playUrls[i].contains(".flv") ? "FLV" : "HLS",
+      child: ListView.separated(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        itemCount: playUrls.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 4),
+        itemBuilder: (context, i) {
+          final selected = currentLineIndex == i;
+          final isFlv = playUrls[i].contains(".flv");
+          final colorScheme = Theme.of(context).colorScheme;
+          return _buildSheetSelectableItem(
+            context: context,
+            title: "线路${i + 1}",
+            selected: selected,
+            badge: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: (selected ? colorScheme.primary : colorScheme.onSurfaceVariant)
+                    .withValues(alpha: 0.12),
+                borderRadius: AppStyle.radiusFull,
               ),
-            );
-          },
-        ),
+              child: Text(
+                isFlv ? "FLV" : "HLS",
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: selected ? colorScheme.primary : colorScheme.onSurfaceVariant,
+                  height: 1.2,
+                ),
+              ),
+            ),
+            onTap: () {
+              Get.back();
+              changePlayLine(i);
+            },
+          );
+        },
       ),
     );
   }
@@ -941,65 +1044,71 @@ class LiveRoomController extends PlayerController with WidgetsBindingObserver {
   void showPlayerSettingsSheet() {
     Utils.showBottomSheet(
       title: "画面尺寸",
-      child: Obx(
-        () => ListView(
-          padding: AppStyle.edgeInsetsV12,
-          children: [
-            RadioGroup(
-              groupValue: AppSettingsController.instance.scaleMode.value,
-              onChanged: (e) {
-                AppSettingsController.instance.setScaleMode(e ?? 0);
-                updateScaleMode();
-              },
-              child: Column(
-                children: [
-                  RadioListTile(
-                    value: 0,
-                    title: const Text("适应"),
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  RadioListTile(
-                    value: 1,
-                    title: const Text("拉伸"),
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  RadioListTile(
-                    value: 2,
-                    title: const Text("铺满"),
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  RadioListTile(
-                    value: 3,
-                    title: const Text("16:9"),
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  RadioListTile(
-                    value: 4,
-                    title: const Text("4:3"),
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  RadioListTile(
-                    value: 5,
-                    title: Obx(() => Text(
-                        "自定义（${AppSettingsController.instance.aspectWidth.value}:${AppSettingsController.instance.aspectHeight.value}）")),
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+      child: Builder(
+        builder: (context) => Obx(() {
+          final currentMode = AppSettingsController.instance.scaleMode.value;
+          final customLabel =
+              "自定义（${AppSettingsController.instance.aspectWidth.value}:${AppSettingsController.instance.aspectHeight.value}）";
+          final options = <(int, String)>[
+            (0, "适应"),
+            (1, "拉伸"),
+            (2, "铺满"),
+            (3, "16:9"),
+            (4, "4:3"),
+            (5, customLabel),
+          ];
+
+          return ListView.separated(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            itemCount: options.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 4),
+            itemBuilder: (_, idx) {
+              final (mode, label) = options[idx];
+              return _buildSheetSelectableItem(
+                context: context,
+                title: label,
+                selected: currentMode == mode,
+                trailingExtra: mode == 5
+                    ? InkWell(
+                        borderRadius: AppStyle.radiusFull,
+                        onTap: () {
+                          Get.back();
+                          showAspectRatioSheet();
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          child: Text(
+                            "调整",
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                          ),
+                        ),
+                      )
+                    : null,
+                onTap: () {
+                  AppSettingsController.instance.setScaleMode(mode);
+                  updateScaleMode();
+                },
+              );
+            },
+          );
+        }),
       ),
     );
   }
 
   void showAspectRatioSheet() {
-    final widthController = TextEditingController(text: AppSettingsController.instance.aspectWidth.value.toString());
-    final heightController = TextEditingController(text: AppSettingsController.instance.aspectHeight.value.toString());
+    final widthController =
+        TextEditingController(text: AppSettingsController.instance.aspectWidth.value.toString());
+    final heightController =
+        TextEditingController(text: AppSettingsController.instance.aspectHeight.value.toString());
     Utils.showBottomSheet(
       title: "自定义缩放比例",
-      child: Padding(
-        padding: AppStyle.edgeInsetsH16,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(4, 10, 4, 8),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1012,12 +1121,14 @@ class LiveRoomController extends PlayerController with WidgetsBindingObserver {
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(
                       labelText: "宽",
-                      border: OutlineInputBorder(),
                     ),
                   ),
                 ),
                 AppStyle.hGap12,
-                const Text("x", style: TextStyle(fontSize: 18)),
+                const Text(
+                  ":",
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                ),
                 AppStyle.hGap12,
                 Expanded(
                   child: TextField(
@@ -1025,14 +1136,13 @@ class LiveRoomController extends PlayerController with WidgetsBindingObserver {
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(
                       labelText: "高",
-                      border: OutlineInputBorder(),
                     ),
                   ),
                 ),
               ],
             ),
-            AppStyle.vGap12,
-            TextButton(
+            AppStyle.vGap20,
+            FilledButton(
               onPressed: () {
                 final w = int.tryParse(widthController.text) ?? 16;
                 final h = int.tryParse(heightController.text) ?? 9;
@@ -1044,131 +1154,214 @@ class LiveRoomController extends PlayerController with WidgetsBindingObserver {
                 updateScaleMode();
                 Get.back();
               },
-              child: const Text("确定"),
+              child: const Text("应用比例"),
             ),
           ],
         ),
       ),
-    );
+    ).whenComplete(() {
+      Future.delayed(const Duration(milliseconds: 350), () {
+        widthController.dispose();
+        heightController.dispose();
+      });
+    });
   }
 
   void showFollowBlockShield({bool blockWords = true}) {
-    TextEditingController keywordController = TextEditingController();
+    final TextEditingController keywordController = TextEditingController();
 
-    void addKeyword() {
-      if (keywordController.text.isEmpty) {
+    void addItem() {
+      final text = keywordController.text.trim();
+      if (text.isEmpty) {
         SmartDialog.showToast("请输入${blockWords ? "关键词" : "用户名"}");
         return;
       }
-      addCurBlockWord(keywordController.text.trim());
-      keywordController.text = "";
+      if (blockWords) {
+        addCurBlockWord(text);
+      } else {
+        addCurBlockAccount(text);
+      }
+      keywordController.clear();
     }
 
     Utils.showBottomSheet(
       title: "当前主播${blockWords ? "弹幕" : "用户"}屏蔽",
-      child: ListView(
-        padding: AppStyle.edgeInsetsA12,
-        children: [
-          TextField(
-            controller: keywordController,
-            decoration: InputDecoration(
-              contentPadding: AppStyle.edgeInsetsH12,
-              border: const OutlineInputBorder(),
-              hintText: "请输入${blockWords ? "关键词" : "用户名"}",
-              suffixIcon: TextButton.icon(
-                onPressed: addKeyword,
-                icon: const Icon(Icons.add),
-                label: const Text("添加"),
+      child: Builder(
+        builder: (context) {
+          final colorScheme = Theme.of(context).colorScheme;
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(4, 6, 4, 16),
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: keywordController,
+                      decoration: InputDecoration(
+                        hintText: "请输入${blockWords ? "关键词" : "用户名"}",
+                      ),
+                      onSubmitted: (_) => addItem(),
+                    ),
+                  ),
+                  AppStyle.hGap8,
+                  GlassButton(
+                    variant: GlassButtonVariant.prominent,
+                    sfSymbol: 'plus',
+                    icon: Icons.add_rounded,
+                    label: "添加",
+                    size: 44,
+                    iconSize: 17,
+                    onPressed: addItem,
+                  ),
+                ],
               ),
-            ),
-            onSubmitted: (e) {
-              addKeyword();
-            },
-          ),
-          AppStyle.vGap12,
-          Obx(() {
-            var len =
-                blockWords ? followUserBlock.value!.blockWords.length : followUserBlock.value!.blockAccounts.length;
-            return Text(
-              "已添加$len个${blockWords ? "关键词" : "用户"}（点击移除）",
-              style: Get.textTheme.titleSmall,
-            );
-          }),
-          AppStyle.vGap12,
-          Obx(() {
-            final block = followUserBlock.value!;
+              AppStyle.vGap16,
+              Obx(() {
+                final block = followUserBlock.value;
+                final len = block == null
+                    ? 0
+                    : (blockWords ? block.blockWords.length : block.blockAccounts.length);
+                return Text(
+                  "已添加 $len 个${blockWords ? "关键词" : "用户"}（点击移除）",
+                  style: AppStyle.sectionHeaderStyle(context),
+                );
+              }),
+              AppStyle.vGap12,
+              Obx(() {
+                final block = followUserBlock.value;
+                final List<({String label, VoidCallback onTap})> items = block == null
+                    ? const []
+                    : blockWords
+                        ? block.blockWords
+                            .map(
+                              (item) => (
+                                label: item,
+                                onTap: () => delCurBlockWord(item),
+                              ),
+                            )
+                            .toList()
+                        : block.blockAccounts
+                            .map(
+                              (item) => (
+                                label: item.name,
+                                onTap: () => delCurBlockAccount(item.name),
+                              ),
+                            )
+                            .toList();
 
-            final List<({String label, VoidCallback onTap})> items = blockWords
-                ? block.blockWords
-                    .map(
-                      (item) => (
-                        label: item,
-                        onTap: () => delCurBlockWord(item),
-                      ),
-                    )
-                    .toList()
-                : block.blockAccounts
-                    .map(
-                      (item) => (
-                        label: item.name,
-                        onTap: () => delCurBlockAccount(item.name),
-                      ),
-                    )
-                    .toList();
-
-            return Wrap(
-              runSpacing: 12,
-              spacing: 12,
-              children: items
-                  .map(
-                    (item) => InkWell(
-                      borderRadius: AppStyle.radius24,
-                      onTap: item.onTap,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          border: Border.all(color: Colors.grey),
-                          borderRadius: AppStyle.radius24,
-                        ),
-                        padding: AppStyle.edgeInsetsH12.copyWith(top: 4, bottom: 4),
-                        child: Text(item.label, style: Get.textTheme.bodyMedium),
+                if (items.isEmpty) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 28),
+                    child: Center(
+                      child: Text(
+                        "暂无屏蔽${blockWords ? "关键词" : "用户"}",
+                        style: AppStyle.subTitleStyle(context),
                       ),
                     ),
-                  )
-                  .toList(),
-            );
-          })
-        ],
+                  );
+                }
+
+                return Wrap(
+                  runSpacing: 10,
+                  spacing: 10,
+                  children: items
+                      .map(
+                        (item) => Material(
+                          color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.65),
+                          borderRadius: AppStyle.radiusFull,
+                          child: InkWell(
+                            borderRadius: AppStyle.radiusFull,
+                            onTap: item.onTap,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    item.label,
+                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Icon(
+                                    Icons.close_rounded,
+                                    size: 15,
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                );
+              }),
+            ],
+          );
+        },
       ),
-    );
+    ).whenComplete(() {
+      Future.delayed(const Duration(milliseconds: 350), keywordController.dispose);
+    });
   }
 
   void showFollowUserSheet() {
     Utils.showBottomSheet(
       title: "关注列表",
-      child: Obx(
-        () => Stack(
+      child: Obx(() {
+        final list = FollowService.instance.liveList;
+        return Stack(
           children: [
             RefreshIndicator(
               onRefresh: FollowService.instance.loadData,
-              child: ListView.builder(
-                itemCount: FollowService.instance.liveList.length,
-                itemBuilder: (_, i) {
-                  var item = FollowService.instance.liveList[i];
-                  return Obx(
-                    () => FollowUserItem(
-                      item: item,
-                      playing: rxSite.value.id == item.siteId && rxRoomId.value == item.roomId,
-                      onTap: () {
-                        Get.back();
-                        resetRoom(
-                          Sites.allSites[item.siteId]!,
-                          item.roomId,
+              child: list.isEmpty
+                  ? ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: [
+                        SizedBox(
+                          height: 220,
+                          child: Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Remix.heart_line,
+                                  size: 36,
+                                  color: Theme.of(Get.context!).colorScheme.onSurfaceVariant.withValues(alpha: 0.45),
+                                ),
+                                AppStyle.vGap8,
+                                Text(
+                                  "暂无正在直播的关注主播",
+                                  style: AppStyle.subTitleStyle(Get.context!),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.only(top: 4, bottom: 16),
+                      itemCount: list.length,
+                      itemBuilder: (_, i) {
+                        final item = list[i];
+                        return Obx(
+                          () => FollowUserItem(
+                            item: item,
+                            playing: rxSite.value.id == item.siteId && rxRoomId.value == item.roomId,
+                            onTap: () {
+                              Get.back();
+                              resetRoom(
+                                Sites.allSites[item.siteId]!,
+                                item.roomId,
+                              );
+                            },
+                          ),
                         );
                       },
                     ),
-                  );
-                },
-              ),
             ),
             if (Platform.isLinux || Platform.isWindows || Platform.isMacOS)
               Positioned(
@@ -1182,8 +1375,8 @@ class LiveRoomController extends PlayerController with WidgetsBindingObserver {
                 ),
               ),
           ],
-        ),
-      ),
+        );
+      }),
     );
   }
 
@@ -1193,47 +1386,73 @@ class LiveRoomController extends PlayerController with WidgetsBindingObserver {
       if (isVertical.value && duration == null) {
         // 不适配竖屏直播间
         Utils.showBottomSheet(
-          title: "SC列表",
-          child: Obx(
-            () => Stack(
-              children: [
-                ListView.separated(
-                  padding: AppStyle.edgeInsetsA12,
-                  itemCount: superChats.length,
-                  separatorBuilder: (_, i) => AppStyle.vGap12,
-                  itemBuilder: (_, i) {
-                    var item = superChats[i];
-                    return SuperChatCard(
-                      item,
-                    );
-                  },
+          title: "醒目留言",
+          child: Obx(() {
+            if (superChats.isEmpty) {
+              return Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Remix.discuss_line,
+                      size: 36,
+                      color: Theme.of(Get.context!).colorScheme.onSurfaceVariant.withValues(alpha: 0.45),
+                    ),
+                    AppStyle.vGap8,
+                    Text(
+                      "暂无醒目留言",
+                      style: AppStyle.subTitleStyle(Get.context!),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
+              );
+            }
+            return ListView.separated(
+              padding: const EdgeInsets.fromLTRB(4, 6, 4, 16),
+              itemCount: superChats.length,
+              separatorBuilder: (_, i) => AppStyle.vGap12,
+              itemBuilder: (_, i) {
+                return SuperChatCard(superChats[i]);
+              },
+            );
+          }),
         );
       } else {
         // 完全封装
         Utils.showScRightDialog(
-          title: duration == null ? "SC列表" : null,
+          title: duration == null ? "醒目留言" : null,
           duration: duration,
-          child: Obx(
-            () => Stack(
-              children: [
-                ListView.separated(
-                  padding: AppStyle.edgeInsetsA12,
-                  itemCount: duration == null ? superChats.length : math.min(superChats.length, 3),
-                  separatorBuilder: (_, i) => AppStyle.vGap12,
-                  itemBuilder: (_, i) {
-                    var item = superChats[i];
-                    return SuperChatCard(
-                      item,
-                    );
-                  },
+          child: Obx(() {
+            if (duration == null && superChats.isEmpty) {
+              return Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Remix.discuss_line,
+                      size: 36,
+                      color: Theme.of(Get.context!).colorScheme.onSurfaceVariant.withValues(alpha: 0.45),
+                    ),
+                    AppStyle.vGap8,
+                    Text(
+                      "暂无醒目留言",
+                      style: AppStyle.subTitleStyle(Get.context!),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
+              );
+            }
+            return ListView.separated(
+              padding: duration == null
+                  ? const EdgeInsets.fromLTRB(4, 6, 4, 16)
+                  : const EdgeInsets.all(6),
+              itemCount: duration == null ? superChats.length : math.min(superChats.length, 3),
+              separatorBuilder: (_, i) => AppStyle.vGap12,
+              itemBuilder: (_, i) {
+                return SuperChatCard(superChats[i]);
+              },
+            );
+          }),
         );
       }
     }
@@ -1247,56 +1466,62 @@ class LiveRoomController extends PlayerController with WidgetsBindingObserver {
     Utils.showBottomSheet(
       title: "定时关闭",
       child: ListView(
+        padding: const EdgeInsets.fromLTRB(4, 6, 4, 16),
         children: [
-          Obx(
-            () => SwitchListTile(
-              title: Text(
-                "启用定时关闭",
-                style: Get.textTheme.titleMedium,
-              ),
-              value: autoExitEnable.value,
-              onChanged: (e) {
-                autoExitEnable.value = e;
-
-                setAutoExit();
-                //controller.setAutoExitEnable(e);
-              },
-            ),
-          ),
-          Obx(
-            () => ListTile(
-              enabled: autoExitEnable.value,
-              title: Text(
-                "自动关闭时间：${autoExitMinutes.value ~/ 60}小时${autoExitMinutes.value % 60}分钟",
-                style: Get.textTheme.titleMedium,
-              ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () async {
-                var value = await showTimePicker(
-                  context: Get.context!,
-                  initialTime: TimeOfDay(
-                    hour: autoExitMinutes.value ~/ 60,
-                    minute: autoExitMinutes.value % 60,
+          SettingsCard(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Obx(
+                  () => SettingsSwitch(
+                    title: "启用定时关闭",
+                    subtitle: "到达设定时间后自动退出播放",
+                    value: autoExitEnable.value,
+                    onChanged: (e) {
+                      autoExitEnable.value = e;
+                      setAutoExit();
+                    },
                   ),
-                  initialEntryMode: TimePickerEntryMode.inputOnly,
-                  builder: (_, child) {
-                    return MediaQuery(
-                      data: Get.mediaQuery.copyWith(
-                        alwaysUse24HourFormat: true,
-                      ),
-                      child: child!,
-                    );
-                  },
-                );
-                if (value == null || (value.hour == 0 && value.minute == 0)) {
-                  return;
-                }
-                var duration = Duration(hours: value.hour, minutes: value.minute);
-                autoExitMinutes.value = duration.inMinutes;
-                AppSettingsController.instance.setRoomAutoExitDuration(autoExitMinutes.value);
-                //setAutoExitDuration(duration.inMinutes);
-                setAutoExit();
-              },
+                ),
+                AppStyle.divider,
+                Obx(
+                  () => Opacity(
+                    opacity: autoExitEnable.value ? 1.0 : 0.45,
+                    child: SettingsAction(
+                      title: "自动关闭时间",
+                      value: "${autoExitMinutes.value ~/ 60}小时${autoExitMinutes.value % 60}分钟",
+                      onTap: !autoExitEnable.value
+                          ? null
+                          : () async {
+                              final value = await showTimePicker(
+                                context: Get.context!,
+                                initialTime: TimeOfDay(
+                                  hour: autoExitMinutes.value ~/ 60,
+                                  minute: autoExitMinutes.value % 60,
+                                ),
+                                initialEntryMode: TimePickerEntryMode.inputOnly,
+                                builder: (_, child) {
+                                  return MediaQuery(
+                                    data: Get.mediaQuery.copyWith(
+                                      alwaysUse24HourFormat: true,
+                                    ),
+                                    child: child!,
+                                  );
+                                },
+                              );
+                              if (value == null || (value.hour == 0 && value.minute == 0)) {
+                                return;
+                              }
+                              final duration = Duration(hours: value.hour, minutes: value.minute);
+                              autoExitMinutes.value = duration.inMinutes;
+                              AppSettingsController.instance
+                                  .setRoomAutoExitDuration(autoExitMinutes.value);
+                              setAutoExit();
+                            },
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ],

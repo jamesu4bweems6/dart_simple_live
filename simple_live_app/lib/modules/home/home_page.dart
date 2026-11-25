@@ -1,59 +1,63 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
-import 'package:simple_live_app/app/app_style.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:remixicon/remixicon.dart';
 import 'package:simple_live_app/app/sites.dart';
 import 'package:simple_live_app/modules/home/home_controller.dart';
 import 'package:simple_live_app/modules/home/home_list_view.dart';
+import 'package:simple_live_app/widgets/glass/glass_widgets.dart';
 
 class HomePage extends GetView<HomeController> {
   const HomePage({super.key});
 
+  static const double siteBarHeight = 46;
+
+  static String _shortSiteName(Site site) {
+    return switch (site.name) {
+      '斗鱼直播' => '斗鱼',
+      '虎牙直播' => '虎牙',
+      '抖音直播' => '抖音',
+      _ => site.name,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 8,
-        title: TabBar(
-          controller: controller.tabController,
-          labelPadding: AppStyle.edgeInsetsH20,
-          isScrollable: true,
-          indicatorSize: TabBarIndicatorSize.label,
-          tabAlignment: TabAlignment.center,
-          tabs: Sites.supportSites
-              .map(
-                (e) => Tab(
-                  //text: e.name,
+    final sites = Sites.supportSites;
+    final labels = sites.map(_shortSiteName).toList(growable: false);
 
-                  child: Row(
-                    children: [
-                      Image.asset(
-                        e.logo,
-                        width: 24,
-                      ),
-                      AppStyle.hGap8,
-                      Text(e.name),
-                    ],
-                  ),
-                ),
-              )
-              .toList(),
-        ),
+    return Scaffold(
+      extendBodyBehindAppBar: GlassPlatform.isIOS,
+      appBar: GlassHeaderBar(
+        titleText: "首页",
+        showBackButton: false,
         actions: [
-          IconButton(
+          GlassButton(
+            sfSymbol: 'magnifyingglass',
+            icon: Remix.search_2_line,
+            tooltip: "搜索",
+            size: 38,
+            iconSize: 19,
             onPressed: controller.toSearch,
-            icon: const Icon(Icons.search),
-          )
+          ),
         ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(siteBarHeight),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 2, 14, 8),
+            child: Obx(
+              () => GlassSegmentedControl(
+                labels: labels,
+                selectedIndex: controller.tabIndex.value,
+                onChanged: controller.selectSite,
+                height: 36,
+              ),
+            ),
+          ),
+        ),
       ),
       body: TabBarView(
         controller: controller.tabController,
-        children: Sites.supportSites
-            .map(
-              (e) => HomeListView(
-                e.id,
-              ),
-            )
-            .toList(),
+        children: sites.map((e) => HomeListView(e.id)).toList(growable: false),
       ),
     );
   }

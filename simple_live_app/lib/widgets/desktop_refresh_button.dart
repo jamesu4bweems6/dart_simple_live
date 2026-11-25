@@ -1,40 +1,43 @@
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoActivityIndicator;
 import 'package:material_ui/material_ui.dart';
-import 'package:simple_live_app/app/app_style.dart';
+import 'package:simple_live_app/widgets/glass/glass_widgets.dart';
 
 class DesktopRefreshButton extends StatelessWidget {
   final bool refreshing;
   final Function()? onPressed;
-  const DesktopRefreshButton({required this.refreshing, this.onPressed, super.key});
+
+  const DesktopRefreshButton({
+    required this.refreshing,
+    this.onPressed,
+    super.key,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: AppStyle.radius48,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withAlpha(50),
-            blurRadius: 4,
-          ),
-        ],
-      ),
-      width: 40,
-      height: 40,
-      child: refreshing
-          ? const Center(
-              child: SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
+    if (refreshing) {
+      return GlassSurface(
+        isCapsule: true,
+        width: 42,
+        height: 42,
+        child: Center(
+          child: GlassPlatform.isIOS
+              ? const CupertinoActivityIndicator(radius: 9)
+              : const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
                 ),
-              ),
-            )
-          : IconButton(
-              onPressed: onPressed,
-              icon: const Icon(Icons.refresh),
-            ),
+        ),
+      );
+    }
+
+    return GlassButton(
+      sfSymbol: 'arrow.clockwise',
+      icon: Icons.refresh_rounded,
+      tooltip: "刷新",
+      size: 42,
+      iconSize: 20,
+      onPressed: onPressed,
     );
   }
 }

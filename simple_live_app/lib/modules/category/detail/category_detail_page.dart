@@ -1,8 +1,7 @@
-import 'package:material_ui/material_ui.dart';
-
 import 'package:get/get.dart';
-import 'package:simple_live_app/app/app_style.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:simple_live_app/modules/category/detail/category_detail_controller.dart';
+import 'package:simple_live_app/widgets/glass/glass_widgets.dart';
 import 'package:simple_live_app/widgets/keep_alive_wrapper.dart';
 import 'package:simple_live_app/widgets/live_room_card.dart';
 import 'package:simple_live_app/widgets/page_grid_view.dart';
@@ -12,22 +11,27 @@ class CategoryDetailPage extends GetView<CategoryDetailController> {
 
   @override
   Widget build(BuildContext context) {
-    var c = MediaQuery.of(context).size.width ~/ 200;
-    if (c < 2) {
-      c = 2;
-    }
+    final size = MediaQuery.sizeOf(context);
+    final crossAxisCount = (size.width / 220).floor().clamp(2, 6);
+    final topInset = GlassPlatform.isIOS
+        ? GlassHeaderBar.topContentInset(context, toolbarHeight: 56, extra: 8)
+        : 12.0;
+    final bottomInset = MediaQuery.paddingOf(context).bottom + 20.0;
+
     return Scaffold(
-      appBar: AppBar(
-        title: Text(controller.subCategory.name),
+      extendBodyBehindAppBar: GlassPlatform.isIOS,
+      appBar: GlassHeaderBar(
+        titleText: controller.subCategory.name,
+        centerTitle: GlassPlatform.isIOS,
       ),
       body: KeepAliveWrapper(
         child: PageGridView(
           pageController: controller,
-          padding: AppStyle.edgeInsetsA12,
+          contentPadding: EdgeInsets.fromLTRB(14, topInset, 14, bottomInset),
           firstRefresh: true,
-          mainAxisSpacing: 12,
-          crossAxisSpacing: 12,
-          crossAxisCount: c,
+          mainAxisSpacing: 14,
+          crossAxisSpacing: 14,
+          crossAxisCount: crossAxisCount,
           itemBuilder: (_, i) {
             var item = controller.list[i];
             return LiveRoomCard(controller.site, item);

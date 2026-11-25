@@ -1,9 +1,8 @@
 import 'dart:io';
 
-import 'package:material_ui/material_ui.dart';
-
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:simple_live_app/app/app_style.dart';
 import 'package:simple_live_app/app/controller/base_controller.dart';
@@ -11,8 +10,8 @@ import 'package:simple_live_app/app/utils.dart';
 import 'package:simple_live_app/requests/sync_client_request.dart';
 import 'package:simple_live_app/routes/app_navigation.dart';
 import 'package:simple_live_app/routes/route_path.dart';
-
 import 'package:simple_live_app/services/sync_service.dart';
+import 'package:simple_live_app/widgets/settings/settings_card.dart';
 
 class LocalSyncController extends BaseController {
   final String? address;
@@ -36,24 +35,24 @@ class LocalSyncController extends BaseController {
   SyncClientRequest request = SyncClientRequest();
 
   void connect() async {
-    var address = addressController.text;
-    if (address.isEmpty) {
+    var addr = addressController.text.trim();
+    if (addr.isEmpty) {
       SmartDialog.showToast("请输入地址");
       return;
     }
-    if (address.startsWith('http')) {
-      var uri = Uri.tryParse(address);
+    if (addr.startsWith('http')) {
+      final uri = Uri.tryParse(addr);
       if (uri != null) {
-        address = uri.host;
+        addr = uri.host;
       }
-    } else if (address.contains(':')) {
-      var parts = address.split(":");
-      address = parts.first;
+    } else if (addr.contains(':')) {
+      final parts = addr.split(":");
+      addr = parts.first;
     }
 
-    var client = SyncClinet(
+    final client = SyncClinet(
       id: 'manual',
-      address: address,
+      address: addr,
       port: SyncService.httpPort,
       name: "手动输入",
       type: Platform.operatingSystem,
@@ -64,7 +63,7 @@ class LocalSyncController extends BaseController {
   void connectClient(SyncClinet client) async {
     try {
       SmartDialog.showLoading(msg: "连接中...");
-      var info = await request.getClientInfo(client);
+      final info = await request.getClientInfo(client);
       AppNavigator.toSyncDevice(client, info);
     } catch (e) {
       SmartDialog.showToast("连接失败:$e");
@@ -74,17 +73,15 @@ class LocalSyncController extends BaseController {
   }
 
   void toScanQr() async {
-    var result = await Get.toNamed(RoutePath.kSyncScan);
-    if (result == null || result.isEmpty) {
+    final result = await Get.toNamed(RoutePath.kSyncScan);
+    if (result == null || (result is String && result.isEmpty)) {
       return;
     }
-    var addressList = (result as String).split(";");
+    final addressList = (result as String).split(";");
     if (addressList.length >= 2) {
-      //弹窗选择
       showPickerAddress(addressList);
     } else {
       addressController.text = result;
-      //connect();
     }
   }
 
@@ -92,67 +89,97 @@ class LocalSyncController extends BaseController {
     SmartDialog.showToast("扫描到多个地址，请选择一个连接");
     Utils.showBottomSheet(
       title: '请选择地址',
-      child: ListView.builder(
-        itemBuilder: (_, i) {
-          return ListTile(
-            title: Text(addressList[i]),
-            onTap: () {
-              Get.back();
-              addressController.text = addressList[i];
-              // connect();
-            },
-          );
-        },
-        itemCount: addressList.length,
-      ),
-    );
-  }
-
-  void showInfo() {
-    Utils.showBottomSheet(
-      title: "本机信息",
-      child: Column(
+      child: ListView(
         children: [
-          Visibility(
-            visible: SyncService.instance.httpRunning.value,
-            child: GestureDetector(
-              onTap: () {
-                Get.back();
+          SettingsCard(
+            child: ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: addressList.length,
+              separatorBuilder: (_, __) => AppStyle.divider,
+              itemBuilder: (_, i) {
+                return ListTile(
+                  title: Text(addressList[i]),
+                  trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                  onTap: () {
+                    Get.back();
+                    addressController.text = addressList[i];
+                  },
+                );
               },
-              child: QrImageView(
-                data: SyncService.instance.ipAddress.value,
-                version: QrVersions.auto,
-                backgroundColor: Colors.white,
-                padding: AppStyle.edgeInsetsA12,
-                size: 200,
-              ),
-            ),
-          ),
-          AppStyle.vGap24,
-          Visibility(
-            visible: SyncService.instance.httpRunning.value,
-            child: Text(
-              '服务已启动：${SyncService.instance.ipAddress.value.split(';').map((e) => '$e:${SyncService.httpPort}').join('；')}',
-              textAlign: TextAlign.center,
-            ),
-          ),
-          Visibility(
-            visible: !SyncService.instance.httpRunning.value,
-            child: Text(
-              'HTTP服务未启动：${SyncService.instance.httpErrorMsg}，请尝试重启应用',
-              textAlign: TextAlign.center,
-            ),
-          ),
-          AppStyle.vGap12,
-          Visibility(
-            visible: SyncService.instance.httpRunning.value,
-            child: const Text(
-              "请使用其他Slive客户端扫描上方二维码\n建立连接后可选择需要同步的数据",
-              textAlign: TextAlign.center,
             ),
           ),
         ],
       ),
     );
+  }
+
+  void showInfo() {
+    final running = SyncService.instance.httpRunning.value;
+    final ipText = SyncService.instance.ipAddress.value
+        .split(';')
+        .map((e) => '$e:${SyncService.httpPort}')
+        .join('；');
+
+    Utils.showBottomSheet(
+      title: "本机信息",
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (running) ...[
+              GestureDetector(
+                onTap: Get.back,
+                child: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: AppStyle.radius16,
+                    border: Border.all(
+                      color: Colors.black.withValues(alpha: 0.06),
+                      width: 1,
+                    ),
+                  ),
+                  child: QrImageView(
+                    data: SyncService.instance.ipAddress.value,
+                    version: QrVersions.auto,
+                    backgroundColor: Colors.white,
+                    padding: const EdgeInsets.all(4),
+                    size: 196,
+                  ),
+                ),
+              ),
+              AppStyle.vGap16,
+              SelectableText(
+                '服务已启动：$ipText',
+                textAlign: TextAlign.center,
+                style: Get.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              AppStyle.vGap8,
+              Text(
+                "请使用其他 Slive 客户端扫描上方二维码\n建立连接后可选择需要同步的数据",
+                textAlign: TextAlign.center,
+                style: Get.textTheme.bodySmall?.copyWith(height: 1.5),
+              ),
+            ] else ...[
+              AppStyle.vGap24,
+              Text(
+                'HTTP 服务未启动：${SyncService.instance.httpErrorMsg}，请尝试重启应用',
+                textAlign: TextAlign.center,
+                style: Get.textTheme.bodyMedium,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  void onClose() {
+    addressController.dispose();
+    super.onClose();
   }
 }

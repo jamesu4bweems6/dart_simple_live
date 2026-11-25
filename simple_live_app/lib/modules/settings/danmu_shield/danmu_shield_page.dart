@@ -1,78 +1,143 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:remixicon/remixicon.dart';
 import 'package:simple_live_app/app/app_style.dart';
 import 'package:simple_live_app/modules/settings/danmu_shield/danmu_shield_controller.dart';
+import 'package:simple_live_app/widgets/glass/glass_widgets.dart';
+import 'package:simple_live_app/widgets/settings/settings_card.dart';
 
 class DanmuShieldPage extends GetView<DanmuShieldController> {
   const DanmuShieldPage({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final topInset = GlassPlatform.useNativeGlass ? GlassHeaderBar.topContentInset(context) : 12.0;
+    final bottomInset = MediaQuery.paddingOf(context).bottom + 24;
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text("弹幕屏蔽"),
+      extendBodyBehindAppBar: GlassPlatform.useNativeGlass,
+      appBar: const GlassHeaderBar(
+        titleText: "弹幕屏蔽",
       ),
       body: ListView(
-        padding: AppStyle.edgeInsetsA12,
+        padding: EdgeInsets.fromLTRB(16, topInset, 16, bottomInset),
         children: [
-          TextField(
-            controller: controller.textEditingController,
-            decoration: InputDecoration(
-              contentPadding: AppStyle.edgeInsetsH12,
-              border: const OutlineInputBorder(),
-              hintText: "请输入关键词或正则表达式",
-              suffixIcon: TextButton.icon(
+          Row(
+            children: [
+              Expanded(
+                child: GlassSearchBar(
+                  controller: controller.textEditingController,
+                  hintText: "输入关键词或 /正则表达式/",
+                  height: 44,
+                  leading: Icon(
+                    Remix.shield_keyhole_line,
+                    size: 19,
+                    color: colorScheme.primary,
+                  ),
+                  onSubmitted: (_) => controller.add(),
+                ),
+              ),
+              const SizedBox(width: 10),
+              GlassButton(
+                sfSymbol: 'plus',
+                icon: Icons.add_rounded,
+                label: "添加",
+                variant: GlassButtonVariant.prominent,
+                size: 44,
+                iconSize: 18,
                 onPressed: controller.add,
-                icon: const Icon(Icons.add),
-                label: const Text("添加"),
+              ),
+            ],
+          ),
+          AppStyle.vGap8,
+          Padding(
+            padding: AppStyle.edgeInsetsH4,
+            child: Text(
+              '以 "/" 开头和结尾将视作正则表达式，如 "/\\d+/" 表示屏蔽所有数字',
+              style: theme.textTheme.bodySmall,
+            ),
+          ),
+          Obx(
+            () => AppStyle.sectionHeader(
+              context,
+              "已屏蔽关键词 (${controller.settingsController.shieldList.length})",
+              trailing: Text(
+                "点击标签移除",
+                style: AppStyle.cardMetaStyle(context),
               ),
             ),
-            onSubmitted: (e) {
-              controller.add();
-            },
           ),
-          AppStyle.vGap4,
-          Text(
-            '以"/"开头和结尾将视作正则表达式, 如"/\\d+/"表示屏蔽所有数字',
-            style: Get.textTheme.bodySmall,
-          ),
-          AppStyle.vGap12,
-          Obx(
-            () => Text(
-              "已添加${controller.settingsController.shieldList.length}个关键词（点击移除）",
-              style: Get.textTheme.titleSmall,
-            ),
-          ),
-          AppStyle.vGap12,
-          Obx(
-            () => Wrap(
-              runSpacing: 12,
-              spacing: 12,
-              children: controller.settingsController.shieldList
-                  .map(
-                    (item) => InkWell(
-                      borderRadius: AppStyle.radius24,
-                      onTap: () {
-                        controller.remove(item);
-                      },
-                      child: Container(
-                        decoration: BoxDecoration(
-                          border: Border.all(color: Colors.grey),
-                          borderRadius: AppStyle.radius24,
-                        ),
-                        padding: AppStyle.edgeInsetsH12.copyWith(
-                          top: 4,
-                          bottom: 4,
-                        ),
-                        child: Text(
-                          item,
-                          style: Get.textTheme.bodyMedium,
+          SettingsCard(
+            padding: AppStyle.edgeInsetsA16,
+            child: Obx(() {
+              final list = controller.settingsController.shieldList;
+              if (list.isEmpty) {
+                return Padding(
+                  padding: AppStyle.edgeInsetsV24,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Remix.shield_check_line,
+                        size: 32,
+                        color: colorScheme.onSurfaceVariant.withValues(alpha: 0.45),
+                      ),
+                      AppStyle.vGap8,
+                      Text(
+                        "暂无屏蔽关键词",
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                );
+              }
+              return Wrap(
+                runSpacing: 10,
+                spacing: 10,
+                children: list.map((item) {
+                  return Material(
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.08)
+                        : colorScheme.surfaceContainerHighest.withValues(alpha: 0.65),
+                    shape: StadiumBorder(
+                      side: BorderSide(
+                        color: AppStyle.groupedCardBorderColor(context),
+                        width: 0.75,
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => controller.remove(item),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 7, 10, 7),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                item,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                            AppStyle.hGap4,
+                            Icon(
+                              Icons.close_rounded,
+                              size: 15,
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                  )
-                  .toList(),
-            ),
+                  );
+                }).toList(),
+              );
+            }),
           ),
         ],
       ),

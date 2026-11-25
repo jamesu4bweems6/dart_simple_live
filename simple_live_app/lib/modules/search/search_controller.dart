@@ -1,84 +1,104 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
-
 import 'package:get/get.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:simple_live_app/app/sites.dart';
 import 'package:simple_live_app/modules/search/search_list_controller.dart';
 
 class AppSearchController extends GetxController with GetSingleTickerProviderStateMixin {
   late TabController tabController;
   int index = 0;
+  final RxInt tabIndex = 0.obs;
+  final RxInt searchMode = 0.obs;
 
-  var searchMode = 0.obs;
+  StreamSubscription<dynamic>? streamSubscription;
+  final TextEditingController searchController = TextEditingController();
 
   AppSearchController() {
     tabController = TabController(length: Sites.supportSites.length, vsync: this);
-    tabController.animation?.addListener(() {
-      var currentIndex = (tabController.animation?.value ?? 0).round();
-      if (index == currentIndex) {
-        return;
-      }
-
-      index = currentIndex;
-      // if (Sites.supportSites[index].id == Constant.kDouyin) {
-      //   return;
-      // }
-
-      var controller = Get.find<SearchListController>(tag: Sites.supportSites[index].id);
-
-      if (controller.list.isEmpty && !controller.pageEmpty.value && controller.keyword.isNotEmpty) {
-        controller.refreshData();
-      }
-    });
+    tabController.addListener(_onTabChanged);
+    tabController.animation?.addListener(_onTabAnimated);
   }
 
-  StreamSubscription<dynamic>? streamSubscription;
+  void _onTabChanged() {
+    _handleSiteSwitch(tabController.index);
+  }
 
-  TextEditingController searchController = TextEditingController();
+  void _onTabAnimated() {
+    final rounded = (tabController.animation?.value ?? 0).round();
+    if (rounded >= 0 && rounded < tabController.length) {
+      _handleSiteSwitch(rounded);
+    }
+  }
+
+  void _handleSiteSwitch(int currentIndex) {
+    if (tabIndex.value != currentIndex) {
+      tabIndex.value = currentIndex;
+    }
+    if (index == currentIndex) {
+      return;
+    }
+    index = currentIndex;
+    if (!Get.isRegistered<SearchListController>(tag: Sites.supportSites[index].id)) {
+      return;
+    }
+    final listController = Get.find<SearchListController>(tag: Sites.supportSites[index].id);
+    if (listController.list.isEmpty && !listController.pageEmpty.value && listController.keyword.isNotEmpty) {
+      listController.refreshData();
+    }
+  }
+
+  void selectSite(int targetIndex) {
+    if (targetIndex < 0 || targetIndex >= tabController.length) {
+      return;
+    }
+    tabIndex.value = targetIndex;
+    tabController.animateTo(targetIndex);
+    _handleSiteSwitch(targetIndex);
+  }
+
+  void setSearchMode(int mode) {
+    if (searchMode.value == mode) {
+      return;
+    }
+    searchMode.value = mode;
+    doSearch();
+  }
 
   @override
   void onInit() {
     for (var site in Sites.supportSites) {
-      // if (site.id == Constant.kDouyin) {
-      //   Get.put(DouyinSearchController(site));
-      // } else {
       Get.put(
         SearchListController(site),
         tag: site.id,
       );
-      //}
     }
-
     super.onInit();
   }
 
   void doSearch() {
-    if (searchController.text.isEmpty) {
+    final keyword = searchController.text.trim();
+    if (keyword.isEmpty) {
       return;
     }
+    FocusManager.instance.primaryFocus?.unfocus();
     for (var site in Sites.supportSites) {
-      // if (site.id == Constant.kDouyin) {
-      //   var controller = Get.find<DouyinSearchController>();
-      //   controller.keyword = searchController.text;
-      //   controller.searchMode.value = searchMode.value;
-      //   controller.reloadWebView();
-      // } else {
-      var controller = Get.find<SearchListController>(tag: site.id);
-      controller.clear();
-      controller.keyword = searchController.text;
-      controller.searchMode.value = searchMode.value;
-      //}
+      final listController = Get.find<SearchListController>(tag: site.id);
+      listController.clear();
+      listController.keyword = keyword;
+      listController.searchMode.value = searchMode.value;
     }
-    // if (Sites.supportSites[index].id != Constant.kDouyin) {
-    var controller = Get.find<SearchListController>(tag: Sites.supportSites[index].id);
-    controller.refreshData();
-    //}
+    final current = Get.find<SearchListController>(tag: Sites.supportSites[index].id);
+    current.refreshData();
   }
 
   @override
   void onClose() {
     streamSubscription?.cancel();
+    tabController.removeListener(_onTabChanged);
+    tabController.animation?.removeListener(_onTabAnimated);
+    tabController.dispose();
+    searchController.dispose();
     super.onClose();
   }
 }

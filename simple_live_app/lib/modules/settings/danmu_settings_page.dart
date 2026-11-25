@@ -1,11 +1,12 @@
 import 'dart:io';
 
-import 'package:material_ui/material_ui.dart';
-import 'package:get/get.dart';
 import 'package:canvas_danmaku/canvas_danmaku.dart';
+import 'package:get/get.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:simple_live_app/app/app_style.dart';
 import 'package:simple_live_app/app/controller/app_settings_controller.dart';
 import 'package:simple_live_app/routes/route_path.dart';
+import 'package:simple_live_app/widgets/glass/glass_widgets.dart';
 import 'package:simple_live_app/widgets/settings/settings_action.dart';
 import 'package:simple_live_app/widgets/settings/settings_card.dart';
 import 'package:simple_live_app/widgets/settings/settings_number.dart';
@@ -16,12 +17,16 @@ class DanmuSettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final topInset = GlassPlatform.useNativeGlass ? GlassHeaderBar.topContentInset(context) : 12.0;
+    final bottomInset = MediaQuery.paddingOf(context).bottom + 24;
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text("弹幕设置"),
+      extendBodyBehindAppBar: GlassPlatform.useNativeGlass,
+      appBar: const GlassHeaderBar(
+        titleText: "弹幕设置",
       ),
       body: ListView(
-        padding: AppStyle.edgeInsetsA12,
+        padding: EdgeInsets.fromLTRB(16, topInset, 16, bottomInset),
         children: const [
           DanmuSettingsView(),
         ],
@@ -42,17 +47,13 @@ class DanmuSettingsView extends GetView<AppSettingsController> {
 
   @override
   Widget build(BuildContext context) {
+    final isDesktop = Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: AppStyle.edgeInsetsA12.copyWith(top: 0),
-          child: Text(
-            "弹幕筛选",
-            style: Get.textTheme.titleSmall,
-          ),
-        ),
+        AppStyle.sectionHeader(context, "弹幕筛选", isFirst: true),
         SettingsCard(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -61,26 +62,19 @@ class DanmuSettingsView extends GetView<AppSettingsController> {
                 title: "关键词屏蔽",
                 onTap: onTapDanmuShield ?? () => Get.toNamed(RoutePath.kSettingsDanmuShield),
               ),
+              AppStyle.divider,
               Obx(
                 () => SettingsSwitch(
                   title: "弹幕去重",
                   subtitle: "测试性功能",
                   value: controller.danmakuMaskEnable.value,
-                  onChanged: (e) {
-                    controller.setDanmakuMaskEnable(e);
-                  },
+                  onChanged: controller.setDanmakuMaskEnable,
                 ),
               ),
             ],
           ),
         ),
-        Padding(
-          padding: AppStyle.edgeInsetsA12.copyWith(top: 24),
-          child: Text(
-            "弹幕设置",
-            style: Get.textTheme.titleSmall,
-          ),
-        ),
+        AppStyle.sectionHeader(context, "弹幕样式"),
         SettingsCard(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -89,9 +83,7 @@ class DanmuSettingsView extends GetView<AppSettingsController> {
                 () => SettingsSwitch(
                   title: "默认开关",
                   value: controller.danmuEnable.value,
-                  onChanged: (e) {
-                    controller.setDanmuEnable(e);
-                  },
+                  onChanged: controller.setDanmuEnable,
                 ),
               ),
               AppStyle.divider,
@@ -100,9 +92,7 @@ class DanmuSettingsView extends GetView<AppSettingsController> {
                   title: "表情包",
                   subtitle: "把 B 站弹幕与聊天区的表情渲染成图片",
                   value: controller.danmuEmoticonEnable.value,
-                  onChanged: (e) {
-                    controller.setDanmuEmoticonEnable(e);
-                  },
+                  onChanged: controller.setDanmuEmoticonEnable,
                 ),
               ),
               AppStyle.divider,
@@ -162,14 +152,12 @@ class DanmuSettingsView extends GetView<AppSettingsController> {
                   min: 0,
                   max: 8,
                   step: 1,
-                  displayValue:
-                      ["极细", "很细", "细", "正常", "小粗", "偏粗", "粗", "很粗", "极粗"][controller.danmuFontWeight.value].toString(),
+                  displayValue: const ["极细", "很细", "细", "正常", "小粗", "偏粗", "粗", "很粗", "极粗"]
+                      [controller.danmuFontWeight.value],
                   onChanged: (e) {
                     controller.setDanmuFontWeight(e);
                     updateDanmuOption(
-                      danmakuController?.option.copyWith(
-                        fontWeight: e,
-                      ),
+                      danmakuController?.option.copyWith(fontWeight: e),
                     );
                   },
                 ),
@@ -233,110 +221,87 @@ class DanmuSettingsView extends GetView<AppSettingsController> {
                   },
                 ),
               ),
-              Visibility(
-                visible: Platform.isWindows || Platform.isLinux || Platform.isMacOS,
-                child: Obx(
-                  () => SettingsSwitch(
-                    title: "弹幕随窗口大小缩放",
-                    subtitle: '以窗口高度为准,窗口变化后生效',
-                    value: controller.danmakuFontClamped.value,
-                    onChanged: (e) {
-                      controller.setDanmakuFontClamped(e);
-                      // 直接调用 window_service.danmakuFontClamped() 多链路调用通知过重，用户手动即可
-                    },
+              if (isDesktop)
+                Obx(
+                  () => Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AppStyle.divider,
+                      SettingsSwitch(
+                        title: "弹幕随窗口大小缩放",
+                        subtitle: "以窗口高度为准，窗口变化后生效",
+                        value: controller.danmakuFontClamped.value,
+                        onChanged: controller.setDanmakuFontClamped,
+                      ),
+                      if (controller.danmakuFontClamped.value) ...[
+                        AppStyle.divider,
+                        SettingsNumber(
+                          title: "弹幕随窗口大小放大比率",
+                          subtitle: "范围：0~15，越大越快",
+                          value: controller.danmakuFontClampUpSens.value.toInt(),
+                          min: 0,
+                          max: 15,
+                          onChanged: (e) {
+                            controller.setDanmakuFontClampUpSens(e.toDouble());
+                          },
+                        ),
+                        AppStyle.divider,
+                        SettingsNumber(
+                          title: "弹幕随窗口大小缩放比率",
+                          subtitle: "范围：0~10，越大越快",
+                          value: controller.danmakuFontClampDownSens.value.toInt(),
+                          min: 0,
+                          max: 10,
+                          onChanged: (e) {
+                            controller.setDanmakuFontClampDownSens(e.toDouble());
+                          },
+                        ),
+                      ],
+                    ],
                   ),
                 ),
-              ),
-              Obx(
-                () => Visibility(
-                  visible: controller.danmakuFontClamped.value,
-                  child: SettingsNumber(
-                    title: '弹幕随窗口大小放大比率',
-                    subtitle: '范围：0~15,越大越快',
-                    value: controller.danmakuFontClampUpSens.value.toInt(),
-                    min: 0,
-                    max: 15,
-                    onChanged: (e) {
-                      controller.setDanmakuFontClampUpSens(e.toDouble());
-                    },
-                  ),
-                ),
-              ),
-              Obx(
-                () => Visibility(
-                  visible: controller.danmakuFontClamped.value,
-                  child: SettingsNumber(
-                    title: '弹幕随窗口大小缩放比率',
-                    subtitle: '范围：0~10,越大越快',
-                    value: controller.danmakuFontClampDownSens.value.toInt(),
-                    min: 0,
-                    max: 10,
-                    onChanged: (e) {
-                      controller.setDanmakuFontClampDownSens(e.toDouble());
-                    },
-                  ),
-                ),
-              ),
             ],
           ),
         ),
-        Padding(
-          padding: AppStyle.edgeInsetsA12.copyWith(top: 24),
-          child: Text(
-            "弹幕去重参数设置",
-            style: Get.textTheme.titleSmall,
-          ),
-        ),
+        AppStyle.sectionHeader(context, "弹幕去重参数设置"),
         SettingsCard(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Obx(
-                () => SettingsNumber(
+          child: Obx(
+            () => Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SettingsNumber(
                   title: "去重窗口大小(秒)",
                   value: AppSettingsController.instance.danmuWindowMs.value,
                   step: 1,
                   max: 45,
                   min: 10,
-                  onChanged: (e) {
-                    AppSettingsController.instance.setDanmuWindowMs(e);
-                  },
+                  onChanged: AppSettingsController.instance.setDanmuWindowMs,
                 ),
-              ),
-              Obx(
-                () => SettingsSwitch(
+                AppStyle.divider,
+                SettingsSwitch(
                   value: AppSettingsController.instance.danmuTextNormalization.value,
                   title: "文本归一化",
-                  onChanged: (e) {
-                    AppSettingsController.instance.setDanmuTextNormalization(e);
-                  },
+                  onChanged: AppSettingsController.instance.setDanmuTextNormalization,
                 ),
-              ),
-              Obx(
-                () => SettingsSwitch(
+                AppStyle.divider,
+                SettingsSwitch(
                   value: AppSettingsController.instance.danmuFrequencyControl.value,
                   title: "弹幕显示频率",
-                  onChanged: (e) {
-                    AppSettingsController.instance.setDanmuFrequencyControl(e);
-                  },
+                  onChanged: AppSettingsController.instance.setDanmuFrequencyControl,
                 ),
-              ),
-              Obx(
-                () => Visibility(
-                  visible: AppSettingsController.instance.danmuFrequencyControl.value,
-                  child: SettingsNumber(
+                if (AppSettingsController.instance.danmuFrequencyControl.value) ...[
+                  AppStyle.divider,
+                  SettingsNumber(
                     title: "显示频率(次)",
                     value: AppSettingsController.instance.danmuMaxFrequency.value,
                     step: 1,
                     max: 10,
                     min: 1,
-                    onChanged: (e) {
-                      AppSettingsController.instance.setDanmuMaxFrequency(e);
-                    },
+                    onChanged: AppSettingsController.instance.setDanmuMaxFrequency,
                   ),
-                ),
-              ),
-            ],
+                ],
+              ],
+            ),
           ),
         ),
       ],

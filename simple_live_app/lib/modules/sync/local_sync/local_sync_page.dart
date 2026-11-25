@@ -1,11 +1,12 @@
 import 'dart:io';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:remixicon/remixicon.dart';
 import 'package:simple_live_app/app/app_style.dart';
 import 'package:simple_live_app/modules/sync/local_sync/local_sync_controller.dart';
 import 'package:simple_live_app/services/sync_service.dart';
+import 'package:simple_live_app/widgets/glass/glass_widgets.dart';
 import 'package:simple_live_app/widgets/settings/settings_card.dart';
 
 class LocalSyncPage extends GetView<LocalSyncController> {
@@ -13,106 +14,154 @@ class LocalSyncPage extends GetView<LocalSyncController> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final topInset = GlassPlatform.useNativeGlass ? GlassHeaderBar.topContentInset(context) : 12.0;
+    final bottomInset = MediaQuery.paddingOf(context).bottom + 24;
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('局域网数据同步'),
+      extendBodyBehindAppBar: GlassPlatform.useNativeGlass,
+      appBar: GlassHeaderBar(
+        titleText: "局域网同步",
         actions: [
-          TextButton.icon(
+          GlassButton(
+            sfSymbol: 'qrcode',
+            icon: Icons.qr_code_rounded,
+            label: "本机码",
+            size: 36,
+            iconSize: 17,
+            tooltip: "查看本机连接信息",
             onPressed: controller.showInfo,
-            icon: const Icon(Icons.qr_code),
-            label: const Text("信息"),
           ),
         ],
       ),
       body: ListView(
-        padding: AppStyle.edgeInsetsA12,
+        padding: EdgeInsets.fromLTRB(16, topInset, 16, bottomInset),
         children: [
-          SettingsCard(
-            child: Padding(
-              padding: AppStyle.edgeInsetsA12,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextField(
-                    controller: controller.addressController,
-                    onSubmitted: (e) {
-                      controller.connect();
-                    },
-                    decoration: InputDecoration(
-                      labelText: '客户端地址',
-                      hintText: '请输入地址或扫码自动填写',
-                      contentPadding: AppStyle.edgeInsetsH12,
-                      border: const OutlineInputBorder(),
-                      suffixIcon: Visibility(
-                        visible: Platform.isAndroid || Platform.isIOS,
-                        child: TextButton.icon(
-                          onPressed: controller.toScanQr,
-                          icon: const Icon(Remix.qr_scan_line),
-                          label: const Text("扫一扫"),
+          AppStyle.sectionHeader(context, "连接设备", isFirst: true),
+          GlassSearchBar(
+            controller: controller.addressController,
+            hintText: "输入客户端地址或扫码填入",
+            height: 46,
+            leading: Icon(
+              Remix.wifi_line,
+              size: 19,
+              color: colorScheme.primary,
+            ),
+            trailing: (Platform.isAndroid || Platform.isIOS)
+                ? Tooltip(
+                    message: "扫描二维码",
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: controller.toScanQr,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                        child: Icon(
+                          Remix.qr_scan_line,
+                          size: 19,
+                          color: colorScheme.primary,
                         ),
                       ),
                     ),
-                  ),
-                  AppStyle.vGap12,
-                  ElevatedButton(
-                    onPressed: () {
-                      controller.connect();
-                    },
-                    child: const Text("连接"),
-                  ),
-                ],
-              ),
-            ),
+                  )
+                : null,
+            onSubmitted: (_) => controller.connect(),
           ),
           AppStyle.vGap12,
-          ListTile(
-            title: Obx(
-              () => Text(
-                "已发现设备(${SyncService.instance.scanClients.length})",
-                style: Get.textTheme.titleSmall,
+          GlassButton(
+            sfSymbol: 'link',
+            icon: Icons.link_rounded,
+            label: "连接设备",
+            variant: GlassButtonVariant.prominent,
+            size: 46,
+            width: double.infinity,
+            onPressed: controller.connect,
+          ),
+          Obx(
+            () => AppStyle.sectionHeader(
+              context,
+              "已发现设备 (${SyncService.instance.scanClients.length})",
+              trailing: TextButton.icon(
+                onPressed: SyncService.instance.refreshClients,
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                ),
+                icon: const Icon(Icons.refresh_rounded, size: 17),
+                label: const Text("刷新"),
               ),
-            ),
-            visualDensity: VisualDensity.compact,
-            contentPadding: AppStyle.edgeInsetsH12,
-            trailing: IconButton(
-              visualDensity: VisualDensity.compact,
-              onPressed: () {
-                SyncService.instance.refreshClients();
-              },
-              icon: const Icon(Icons.refresh),
             ),
           ),
           SettingsCard(
-            child: Obx(
-              () => ListView.separated(
+            child: Obx(() {
+              final clients = SyncService.instance.scanClients;
+              if (clients.isEmpty) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Remix.radar_line,
+                        size: 30,
+                        color: colorScheme.onSurfaceVariant.withValues(alpha: 0.45),
+                      ),
+                      AppStyle.vGap8,
+                      Text(
+                        "暂未发现局域网设备",
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                );
+              }
+
+              return ListView.separated(
                 shrinkWrap: true,
                 padding: EdgeInsets.zero,
                 physics: const NeverScrollableScrollPhysics(),
-                separatorBuilder: (BuildContext context, int index) => AppStyle.divider,
-                itemCount: SyncService.instance.scanClients.length,
-                itemBuilder: (BuildContext context, int index) {
-                  var client = SyncService.instance.scanClients[index];
+                separatorBuilder: (_, __) => AppStyle.divider,
+                itemCount: clients.length,
+                itemBuilder: (context, index) {
+                  final client = clients[index];
                   return ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    leading: Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: colorScheme.primary.withValues(alpha: isDark ? 0.2 : 0.12),
+                        borderRadius: AppStyle.radius12,
+                      ),
+                      child: Icon(
+                        Remix.device_line,
+                        size: 20,
+                        color: colorScheme.primary,
+                      ),
+                    ),
                     title: Text(client.name),
-                    subtitle: Text(client.address),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () {
-                      controller.connectClient(client);
-                    },
+                    subtitle: Text(
+                      client.address,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    trailing: Icon(
+                      Icons.chevron_right_rounded,
+                      color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                    ),
+                    onTap: () => controller.connectClient(client),
                   );
                 },
-              ),
-            ),
+              );
+            }),
           ),
-          AppStyle.vGap12,
-          const Text(
-            "如果无法扫描到设备，请手动输入地址",
+          AppStyle.vGap16,
+          Text(
+            "如果无法自动发现设备，可扫描对方二维码或手动输入 IP 地址",
             textAlign: TextAlign.center,
-            style: TextStyle(
-              color: Colors.grey,
-              fontSize: 14,
-            ),
+            style: theme.textTheme.bodySmall,
           ),
         ],
       ),

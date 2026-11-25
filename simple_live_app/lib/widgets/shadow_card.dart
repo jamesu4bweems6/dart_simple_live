@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:get/get.dart';
 import 'package:simple_live_app/app/app_style.dart';
 
 class ShadowCard extends StatelessWidget {
@@ -7,9 +6,10 @@ class ShadowCard extends StatelessWidget {
   final double radius;
   final Function()? onTap;
   final Function()? onLongPress;
+
   const ShadowCard({
     required this.child,
-    this.radius = 8.0,
+    this.radius = 16.0,
     this.onTap,
     this.onLongPress,
     super.key,
@@ -17,29 +17,35 @@ class ShadowCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final borderRadius = BorderRadius.circular(radius);
+
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(radius),
-        boxShadow: Get.isDarkMode
-            ? []
+        color: Theme.of(context).cardColor,
+        borderRadius: borderRadius,
+        border: Border.all(
+          color: AppStyle.groupedCardBorderColor(context),
+          width: 0.75,
+        ),
+        boxShadow: isDark
+            ? const []
             : [
                 BoxShadow(
-                  blurRadius: 4,
-                  color: Colors.grey.withAlpha(50),
-                )
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
+                  color: Colors.black.withValues(alpha: 0.045),
+                ),
               ],
       ),
-      child: Material(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(radius),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(radius),
-          onLongPress: onLongPress,
-          onTap: onTap,
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: AppStyle.radius8,
-            ),
+      child: ClipRRect(
+        borderRadius: borderRadius,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: borderRadius,
+            onLongPress: onLongPress,
+            onTap: onTap,
             child: child,
           ),
         ),

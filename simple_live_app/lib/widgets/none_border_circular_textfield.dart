@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:simple_live_app/app/app_style.dart';
 
 class NoneBorderCircularTextField extends StatelessWidget {
   final TextEditingController editingController;
@@ -19,7 +20,6 @@ class NoneBorderCircularTextField extends StatelessWidget {
   final FocusNode? focusNode;
   final bool? enable;
   final bool readOnly;
-
   final bool needPadding;
 
   const NoneBorderCircularTextField({
@@ -47,20 +47,45 @@ class NoneBorderCircularTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    TextField common = TextField(
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final fillColor = isDark
+        ? colorScheme.surfaceContainerHigh.withValues(alpha: 0.78)
+        : colorScheme.surfaceContainerHigh.withValues(alpha: 0.65);
+
+    final borderRadius = (maxLines == 1) ? AppStyle.radius16 : AppStyle.radius14;
+
+    final common = TextField(
       enabled: enable,
       readOnly: readOnly,
+      style: theme.textTheme.bodyLarge,
       decoration: InputDecoration(
         prefixIcon: prefixIcon,
         hintText: hintText,
         filled: true,
-        contentPadding: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
+        fillColor: fillColor,
+        contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
         suffix: trailing,
         helperText: helperText,
         helperMaxLines: 3,
         border: OutlineInputBorder(
           borderSide: BorderSide.none,
-          borderRadius: const BorderRadius.all(Radius.circular(8.0)),
+          borderRadius: borderRadius,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderSide: BorderSide(
+            color: AppStyle.groupedCardBorderColor(context),
+            width: 0.75,
+          ),
+          borderRadius: borderRadius,
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderSide: BorderSide(
+            color: colorScheme.primary,
+            width: 1.5,
+          ),
+          borderRadius: borderRadius,
         ),
         labelText: labelText,
         errorText: errorText,
@@ -77,16 +102,13 @@ class NoneBorderCircularTextField extends StatelessWidget {
       onTap: onTap,
       focusNode: focusNode,
     );
+
     if (needPadding) {
       return Padding(
-        padding: const EdgeInsets.only(
-          top: 10,
-          bottom: 10,
-        ),
+        padding: const EdgeInsets.symmetric(vertical: 8),
         child: common,
       );
-    } else {
-      return common;
     }
+    return common;
   }
 }

@@ -1,7 +1,6 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoActivityIndicator;
 import 'package:material_ui/material_ui.dart';
-import 'package:get/get.dart';
-import 'package:simple_live_app/app/app_style.dart';
+import 'package:simple_live_app/widgets/glass/glass_widgets.dart';
 
 class AppLoaddingWidget extends StatelessWidget {
   const AppLoaddingWidget({super.key});
@@ -9,22 +8,22 @@ class AppLoaddingWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Container(
-        padding: AppStyle.edgeInsetsA12,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: Theme.of(context).cardColor,
-          boxShadow: Get.isDarkMode
-              ? []
-              : [
-                  BoxShadow(
-                    blurRadius: 4,
-                    color: Colors.grey.withAlpha(50),
-                  )
-                ],
-        ),
-        child: const CupertinoActivityIndicator(
-          radius: 10,
+      child: GlassSurface(
+        isCapsule: true,
+        style: GlassStyle.regular,
+        width: 52,
+        height: 52,
+        child: Center(
+          child: GlassPlatform.isIOS
+              ? const CupertinoActivityIndicator(radius: 11)
+              : SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.4,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
         ),
       ),
     );

@@ -1,34 +1,66 @@
+import 'package:lottie/lottie.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:simple_live_app/app/app_style.dart';
-import 'package:lottie/lottie.dart';
+import 'package:simple_live_app/widgets/glass/glass_widgets.dart';
 
 class AppErrorWidget extends StatelessWidget {
   final Function()? onRefresh;
   final String errorMsg;
+
   const AppErrorWidget({this.errorMsg = "", this.onRefresh, super.key});
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
     return Center(
-      child: GestureDetector(
-        onTap: () {
-          onRefresh?.call();
-        },
-        child: Padding(
-          padding: AppStyle.edgeInsetsA12,
+      child: Padding(
+        padding: AppStyle.edgeInsetsA24,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 320),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              LottieBuilder.asset(
-                'assets/lotties/error.json',
-                width: 260,
-                repeat: false,
+              GestureDetector(
+                onTap: onRefresh,
+                child: LottieBuilder.asset(
+                  'assets/lotties/error.json',
+                  width: 200,
+                  repeat: false,
+                ),
               ),
+              AppStyle.vGap8,
               Text(
-                "$errorMsg\r\n点击刷新",
+                "加载失败",
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 12, color: Colors.grey),
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: colorScheme.onSurface,
+                ),
               ),
+              if (errorMsg.isNotEmpty) ...[
+                AppStyle.vGap4,
+                Text(
+                  errorMsg,
+                  textAlign: TextAlign.center,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                    height: 1.45,
+                  ),
+                ),
+              ],
+              if (onRefresh != null) ...[
+                AppStyle.vGap16,
+                GlassButton(
+                  sfSymbol: 'arrow.clockwise',
+                  icon: Icons.refresh_rounded,
+                  label: "重新加载",
+                  variant: GlassButtonVariant.prominent,
+                  onPressed: onRefresh,
+                ),
+              ],
             ],
           ),
         ),

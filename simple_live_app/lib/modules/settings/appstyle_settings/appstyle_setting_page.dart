@@ -1,8 +1,9 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:simple_live_app/app/app_style.dart';
 import 'package:simple_live_app/app/constant.dart';
 import 'package:simple_live_app/modules/settings/appstyle_settings/appstyle_setting_contorller.dart';
+import 'package:simple_live_app/widgets/glass/glass_widgets.dart';
 import 'package:simple_live_app/widgets/settings/settings_card.dart';
 import 'package:simple_live_app/widgets/settings/settings_menu.dart';
 import 'package:simple_live_app/widgets/settings/settings_switch.dart';
@@ -10,217 +11,216 @@ import 'package:simple_live_app/widgets/settings/settings_switch.dart';
 class AppStyleSettingPage extends GetView<AppStyleSettingController> {
   const AppStyleSettingPage({super.key});
 
-  Widget trailingBuild({required Widget widget}) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Tooltip(
-          message: "重置为默认字体",
-          child: IconButton(
-            onPressed: controller.fontReset,
-            icon: Icon(Icons.settings_backup_restore_outlined),
-          ),
-        ),
-        AppStyle.hGap4,
-        Visibility(
-          visible: controller.fontState.value == DownloadState.downloaded,
-          child: Tooltip(
-            message: "删除字体",
-            child: IconButton(
-              onPressed: controller.fontDelete,
-              icon: Icon(Icons.delete_outline_outlined),
-            ),
-          ),
-        ),
-        Visibility(
-          visible: controller.fontState.value == DownloadState.downloaded,
-          child: AppStyle.hGap4,
-        ),
-        widget,
-      ],
-    );
-  }
+  static const List<Color> _themeColors = <Color>[
+    Color(0xffEF5350),
+    Color(0xff3498db),
+    Color(0xffF06292),
+    Color(0xff9575CD),
+    Color(0xff26C6DA),
+    Color(0xff26A69A),
+    Color(0xffFFF176),
+    Color(0xffFF9800),
+  ];
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final topInset = GlassPlatform.useNativeGlass ? GlassHeaderBar.topContentInset(context) : 12.0;
+    final bottomInset = MediaQuery.paddingOf(context).bottom + 24;
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text("外观设置"),
+      extendBodyBehindAppBar: GlassPlatform.useNativeGlass,
+      appBar: const GlassHeaderBar(
+        titleText: "外观设置",
       ),
       body: ListView(
-        padding: AppStyle.edgeInsetsA12,
+        padding: EdgeInsets.fromLTRB(16, topInset, 16, bottomInset),
         children: [
-          Padding(
-            padding: AppStyle.edgeInsetsA12.copyWith(top: 0),
-            child: Text(
-              "显示主题",
-              style: Get.textTheme.titleSmall,
+          AppStyle.sectionHeader(context, "显示主题", isFirst: true),
+          Obx(
+            () => GlassSegmentedControl(
+              labels: const ["跟随系统", "浅色模式", "深色模式"],
+              selectedIndex: controller.themeMode.value.clamp(0, 2),
+              height: 40,
+              onChanged: controller.setTheme,
             ),
           ),
-          SettingsCard(
-            child: Obx(
-              () => RadioGroup<int>(
-                groupValue: controller.themeMode.value,
-                onChanged: (e) {
-                  controller.setTheme(e ?? 0);
-                },
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    RadioListTile<int>(
-                      title: const Text(
-                        "跟随系统",
-                      ),
-                      visualDensity: VisualDensity.compact,
-                      value: 0,
-                      contentPadding: AppStyle.edgeInsetsH12,
-                    ),
-                    RadioListTile<int>(
-                      title: const Text(
-                        "浅色模式",
-                      ),
-                      visualDensity: VisualDensity.compact,
-                      value: 1,
-                      contentPadding: AppStyle.edgeInsetsH12,
-                    ),
-                    RadioListTile<int>(
-                      title: const Text(
-                        "深色模式",
-                      ),
-                      visualDensity: VisualDensity.compact,
-                      value: 2,
-                      contentPadding: AppStyle.edgeInsetsH12,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          AppStyle.vGap12,
-          Padding(
-            padding: AppStyle.edgeInsetsA12,
-            child: Text(
-              "主题颜色",
-              style: Get.textTheme.titleSmall,
-            ),
-          ),
+          AppStyle.sectionHeader(context, "主题颜色"),
           SettingsCard(
             child: Obx(
               () => Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   SettingsSwitch(
                     value: controller.isDynamic.value,
                     title: "动态取色",
+                    subtitle: "根据系统主题自动生成配色方案",
                     onChanged: (e) {
                       controller.setIsDynamic(e);
                       Get.forceAppUpdate();
                     },
                   ),
-                  if (!controller.isDynamic.value) AppStyle.divider,
-                  if (!controller.isDynamic.value)
+                  if (!controller.isDynamic.value) ...[
+                    AppStyle.divider,
                     Padding(
-                      padding: AppStyle.edgeInsetsA12,
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
                       child: Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: <Color>[
-                          const Color(0xffEF5350),
-                          const Color(0xff3498db),
-                          const Color(0xffF06292),
-                          const Color(0xff9575CD),
-                          const Color(0xff26C6DA),
-                          const Color(0xff26A69A),
-                          const Color(0xffFFF176),
-                          const Color(0xffFF9800),
-                        ]
-                            .map(
-                              (e) => GestureDetector(
-                                onTap: () {
-                                  controller.setStyleColor(e.v);
-                                  Get.forceAppUpdate();
-                                },
-                                child: Container(
-                                  width: 36,
-                                  height: 36,
-                                  decoration: BoxDecoration(
-                                    color: e,
-                                    borderRadius: AppStyle.radius4,
-                                    border: Border.all(
-                                      color: Colors.grey.withAlpha(50),
-                                      width: 1,
-                                    ),
+                        spacing: 14,
+                        runSpacing: 14,
+                        children: _themeColors.map((color) {
+                          final selected = controller.styleColor.value == color.v;
+                          final checkColor = ThemeData.estimateBrightnessForColor(color) == Brightness.dark
+                              ? Colors.white
+                              : Colors.black87;
+                          return GestureDetector(
+                            onTap: () {
+                              controller.setStyleColor(color.v);
+                              Get.forceAppUpdate();
+                            },
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 200),
+                              curve: Curves.easeOutCubic,
+                              width: 42,
+                              height: 42,
+                              padding: const EdgeInsets.all(3),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: selected ? color : Colors.transparent,
+                                  width: 2.2,
+                                ),
+                              ),
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: color,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: Colors.black.withValues(alpha: 0.08),
+                                    width: 0.75,
                                   ),
-                                  child: Obx(
-                                    () => Center(
-                                      child: Icon(
-                                        Icons.check,
-                                        color: controller.styleColor.value == e.v ? Colors.white : Colors.transparent,
-                                      ),
-                                    ),
+                                ),
+                                child: AnimatedOpacity(
+                                  duration: const Duration(milliseconds: 160),
+                                  opacity: selected ? 1.0 : 0.0,
+                                  child: Icon(
+                                    Icons.check_rounded,
+                                    size: 20,
+                                    color: checkColor,
                                   ),
                                 ),
                               ),
-                            )
-                            .toList(),
+                            ),
+                          );
+                        }).toList(),
                       ),
                     ),
+                  ],
                 ],
               ),
             ),
           ),
-          AppStyle.vGap12,
-          Padding(
-            padding: AppStyle.edgeInsetsA12,
-            child: Text(
-              "字体设置",
-              style: Get.textTheme.titleSmall,
-            ),
-          ),
+          AppStyle.sectionHeader(context, "字体设置"),
           SettingsCard(
-            child: Obx(
-              () => SettingsMenu(
-                title: controller.curFontModel.value!.name,
-                value: controller.curFontModel.value!,
-                valueMap: controller.fontMap,
-                onChanged: (e) {
-                  controller.onFontSelected(e);
-                },
-                trailing: Obx(() {
-                  switch (controller.fontState.value) {
-                    case DownloadState.notDownloaded:
-                      return trailingBuild(
-                        widget: Tooltip(
-                          message: "下载字体",
-                          child: IconButton(
-                            icon: const Icon(Icons.download_outlined),
-                            onPressed: () => controller.downloadFont(),
-                          ),
-                        ),
-                      );
+            child: Obx(() {
+              final model = controller.curFontModel.value;
+              if (model == null) {
+                return Padding(
+                  padding: AppStyle.edgeInsetsA16,
+                  child: Text(
+                    "暂无可用字体配置",
+                    style: theme.textTheme.bodySmall,
+                  ),
+                );
+              }
 
-                    case DownloadState.downloading:
-                      return trailingBuild(
-                        widget: SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+              final fontState = controller.fontState.value;
+              final activeName = controller.curFontName.value;
+              final isApplied = activeName == model.id;
+
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SettingsMenu(
+                    title: "选择字体",
+                    subtitle: activeName == null ? "当前：系统默认字体" : "当前：$activeName",
+                    value: model,
+                    valueMap: controller.fontMap,
+                    onChanged: (e) {
+                      controller.onFontSelected(e);
+                    },
+                  ),
+                  AppStyle.divider,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: switch (fontState) {
+                            DownloadState.notDownloaded => FilledButton.icon(
+                                onPressed: controller.downloadFont,
+                                icon: const Icon(Icons.download_rounded, size: 18),
+                                label: const Text("下载字体"),
+                              ),
+                            DownloadState.downloading => FilledButton.tonal(
+                                onPressed: null,
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                    ),
+                                    AppStyle.hGap8,
+                                    Text("下载中..."),
+                                  ],
+                                ),
+                              ),
+                            DownloadState.downloaded => FilledButton.icon(
+                                onPressed: controller.changeFontFamily,
+                                icon: Icon(
+                                  isApplied
+                                      ? Icons.check_circle_rounded
+                                      : Icons.check_circle_outline_rounded,
+                                  size: 18,
+                                ),
+                                label: Text(isApplied ? "已应用" : "应用字体"),
+                              ),
+                          },
                         ),
-                      );
-                    case DownloadState.downloaded:
-                      return trailingBuild(
-                        widget: Tooltip(
-                          message: "应用字体",
-                          child: IconButton(
-                            icon: const Icon(Icons.check_circle_outline_outlined),
-                            onPressed: () => controller.changeFontFamily(),
+                        if (fontState == DownloadState.downloaded) ...[
+                          AppStyle.hGap8,
+                          Tooltip(
+                            message: "删除已下载字体",
+                            child: IconButton.filledTonal(
+                              onPressed: controller.fontDelete,
+                              icon: Icon(
+                                Icons.delete_outline_rounded,
+                                size: 19,
+                                color: colorScheme.error,
+                              ),
+                            ),
+                          ),
+                        ],
+                        AppStyle.hGap8,
+                        Tooltip(
+                          message: "重置为默认字体",
+                          child: IconButton.filledTonal(
+                            onPressed: controller.fontReset,
+                            icon: const Icon(
+                              Icons.settings_backup_restore_rounded,
+                              size: 19,
+                            ),
                           ),
                         ),
-                      );
-                  }
-                }),
-              ),
-            ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            }),
           ),
         ],
       ),

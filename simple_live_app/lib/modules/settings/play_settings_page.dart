@@ -1,9 +1,10 @@
 import 'dart:io';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:simple_live_app/app/app_style.dart';
 import 'package:simple_live_app/app/controller/app_settings_controller.dart';
+import 'package:simple_live_app/widgets/glass/glass_widgets.dart';
 import 'package:simple_live_app/widgets/settings/settings_card.dart';
 import 'package:simple_live_app/widgets/settings/settings_menu.dart';
 import 'package:simple_live_app/widgets/settings/settings_number.dart';
@@ -14,20 +15,18 @@ class PlaySettingsPage extends GetView<AppSettingsController> {
 
   @override
   Widget build(BuildContext context) {
+    final topInset = GlassPlatform.useNativeGlass ? GlassHeaderBar.topContentInset(context) : 12.0;
+    final bottomInset = MediaQuery.paddingOf(context).bottom + 24;
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text("直播间设置"),
+      extendBodyBehindAppBar: GlassPlatform.useNativeGlass,
+      appBar: const GlassHeaderBar(
+        titleText: "播放设置",
       ),
       body: ListView(
-        padding: AppStyle.edgeInsetsA12,
+        padding: EdgeInsets.fromLTRB(16, topInset, 16, bottomInset),
         children: [
-          Padding(
-            padding: AppStyle.edgeInsetsA12.copyWith(top: 0),
-            child: Text(
-              "播放器",
-              style: Get.textTheme.titleSmall,
-            ),
-          ),
+          AppStyle.sectionHeader(context, "播放器", isFirst: true),
           SettingsCard(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -37,48 +36,26 @@ class PlaySettingsPage extends GetView<AppSettingsController> {
                     title: "硬件解码",
                     value: controller.hardwareDecode.value,
                     subtitle: "播放失败可尝试关闭此选项",
-                    onChanged: (e) {
-                      controller.setHardwareDecode(e);
-                    },
+                    onChanged: controller.setHardwareDecode,
                   ),
                 ),
-                if (Platform.isAndroid) AppStyle.divider,
-                Obx(
-                  () => Visibility(
-                    visible: Platform.isAndroid,
-                    child: SettingsSwitch(
+                if (Platform.isAndroid) ...[
+                  AppStyle.divider,
+                  Obx(
+                    () => SettingsSwitch(
                       title: "兼容模式",
                       subtitle: "若播放卡顿可尝试打开此选项",
                       value: controller.playerCompatMode.value,
-                      onChanged: (e) {
-                        controller.setPlayerCompatMode(e);
-                      },
+                      onChanged: controller.setPlayerCompatMode,
                     ),
                   ),
-                ),
-                // AppStyle.divider,
-                // Obx(
-                //   () => SettingsNumber(
-                //     title: "缓冲区大小",
-                //     subtitle: "若播放卡顿可尝试调高此选项",
-                //     value: controller.playerBufferSize.value,
-                //     min: 32,
-                //     max: 1024,
-                //     step: 4,
-                //     unit: "MB",
-                //     onChanged: (e) {
-                //       controller.setPlayerBufferSize(e);
-                //     },
-                //   ),
-                // ),
+                ],
                 AppStyle.divider,
                 Obx(
                   () => SettingsSwitch(
                     title: "进入后台自动暂停",
                     value: controller.playerAutoPause.value,
-                    onChanged: (e) {
-                      controller.setPlayerAutoPause(e);
-                    },
+                    onChanged: controller.setPlayerAutoPause,
                   ),
                 ),
                 AppStyle.divider,
@@ -93,51 +70,39 @@ class PlaySettingsPage extends GetView<AppSettingsController> {
                       3: "16:9",
                       4: "4:3",
                     },
-                    onChanged: (e) {
-                      controller.setScaleMode(e);
-                    },
+                    onChanged: controller.setScaleMode,
                   ),
                 ),
                 AppStyle.divider,
                 Obx(
                   () => SettingsSwitch(
-                    title: "使用HTTPS链接",
-                    subtitle: "将http链接替换为https",
+                    title: "使用 HTTPS 链接",
+                    subtitle: "将 http 链接替换为 https",
                     value: controller.playerForceHttps.value,
-                    onChanged: (e) {
-                      controller.setPlayerForceHttps(e);
-                    },
+                    onChanged: controller.setPlayerForceHttps,
                   ),
                 ),
                 AppStyle.divider,
                 Obx(
                   () => SettingsSwitch(
-                      title: "抖音HLS流优先",
-                      subtitle: "hls流可缓解部分直播间抖动问题,重启后生效",
-                      value: controller.douyinHlsFirst.value,
-                      onChanged: (e) {
-                        controller.setDouyinHlsFirst(e);
-                      }),
+                    title: "抖音 HLS 流优先",
+                    subtitle: "HLS 流可缓解部分直播间抖动问题，重启后生效",
+                    value: controller.douyinHlsFirst.value,
+                    onChanged: controller.setDouyinHlsFirst,
+                  ),
                 ),
                 AppStyle.divider,
                 Obx(
                   () => SettingsSwitch(
-                      title: "禁用滑动控制-音量/亮度",
-                      value: controller.verticalDragLock.value,
-                      onChanged: (e) {
-                        controller.setVerticalDragLock(e);
-                      }),
+                    title: "禁用滑动控制（音量/亮度）",
+                    value: controller.verticalDragLock.value,
+                    onChanged: controller.setVerticalDragLock,
+                  ),
                 ),
               ],
             ),
           ),
-          Padding(
-            padding: AppStyle.edgeInsetsA12.copyWith(top: 24),
-            child: Text(
-              "直播间",
-              style: Get.textTheme.titleSmall,
-            ),
-          ),
+          AppStyle.sectionHeader(context, "直播间"),
           SettingsCard(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -146,47 +111,35 @@ class PlaySettingsPage extends GetView<AppSettingsController> {
                   () => SettingsSwitch(
                     title: "进入直播间自动全屏",
                     value: controller.autoFullScreen.value,
-                    onChanged: (e) {
-                      controller.setAutoFullScreen(e);
-                    },
+                    onChanged: controller.setAutoFullScreen,
                   ),
                 ),
-                AppStyle.divider,
-                Obx(
-                  () => Visibility(
-                    visible: Platform.isAndroid,
-                    child: SettingsSwitch(
+                if (Platform.isAndroid) ...[
+                  AppStyle.divider,
+                  Obx(
+                    () => SettingsSwitch(
                       title: "进入小窗隐藏弹幕",
                       value: controller.pipHideDanmu.value,
-                      onChanged: (e) {
-                        controller.setPipHideDanmu(e);
-                      },
+                      onChanged: controller.setPipHideDanmu,
                     ),
                   ),
-                ),
+                ],
                 AppStyle.divider,
                 Obx(
                   () => SettingsSwitch(
-                    title: "全屏模式自动SC弹出",
-                    subtitle: '会持续15秒',
+                    title: "全屏模式自动 SC 弹出",
+                    subtitle: "持续显示 15 秒",
                     value: controller.autoShowFullSCEnable.value,
-                    onChanged: (e) {
-                      controller.setAutoShowFullSCEnable(e);
-                    },
+                    onChanged: controller.setAutoShowFullSCEnable,
                   ),
                 ),
               ],
             ),
           ),
-          Padding(
-            padding: AppStyle.edgeInsetsA12.copyWith(top: 24),
-            child: Text(
-              "清晰度",
-              style: Get.textTheme.titleSmall,
-            ),
-          ),
+          AppStyle.sectionHeader(context, "清晰度"),
           SettingsCard(
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Obx(
                   () => SettingsMenu<int>(
@@ -197,9 +150,7 @@ class PlaySettingsPage extends GetView<AppSettingsController> {
                       1: "中等",
                       2: "最高",
                     },
-                    onChanged: (e) {
-                      controller.setQualityLevel(e);
-                    },
+                    onChanged: controller.setQualityLevel,
                   ),
                 ),
                 AppStyle.divider,
@@ -212,21 +163,13 @@ class PlaySettingsPage extends GetView<AppSettingsController> {
                       1: "中等",
                       2: "最高",
                     },
-                    onChanged: (e) {
-                      controller.setQualityLevelCellular(e);
-                    },
+                    onChanged: controller.setQualityLevelCellular,
                   ),
                 ),
               ],
             ),
           ),
-          Padding(
-            padding: AppStyle.edgeInsetsA12.copyWith(top: 24),
-            child: Text(
-              "聊天区",
-              style: Get.textTheme.titleSmall,
-            ),
-          ),
+          AppStyle.sectionHeader(context, "聊天区"),
           SettingsCard(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -259,9 +202,7 @@ class PlaySettingsPage extends GetView<AppSettingsController> {
                   () => SettingsSwitch(
                     title: "气泡样式",
                     value: controller.chatBubbleStyle.value,
-                    onChanged: (e) {
-                      controller.setChatBubbleStyle(e);
-                    },
+                    onChanged: controller.setChatBubbleStyle,
                   ),
                 ),
               ],

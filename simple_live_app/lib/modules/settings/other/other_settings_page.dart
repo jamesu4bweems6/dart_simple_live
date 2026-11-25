@@ -1,12 +1,13 @@
 import 'dart:io';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:remixicon/remixicon.dart';
 import 'package:simple_live_app/app/app_style.dart';
 import 'package:simple_live_app/app/controller/app_settings_controller.dart';
 import 'package:simple_live_app/app/utils.dart';
 import 'package:simple_live_app/modules/settings/other/other_settings_controller.dart';
+import 'package:simple_live_app/widgets/glass/glass_widgets.dart';
 import 'package:simple_live_app/widgets/settings/settings_card.dart';
 import 'package:simple_live_app/widgets/settings/settings_menu.dart';
 import 'package:simple_live_app/widgets/settings/settings_switch.dart';
@@ -17,137 +18,165 @@ class OtherSettingsPage extends GetView<OtherSettingsController> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final isDesktop = Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+    final topInset = GlassPlatform.useNativeGlass ? GlassHeaderBar.topContentInset(context) : 12.0;
+    final bottomInset = MediaQuery.paddingOf(context).bottom + 24;
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text("其他设置"),
+      extendBodyBehindAppBar: GlassPlatform.useNativeGlass,
+      appBar: const GlassHeaderBar(
+        titleText: "其他设置",
       ),
       body: ListView(
-        padding: AppStyle.edgeInsetsA12,
+        padding: EdgeInsets.fromLTRB(16, topInset, 16, bottomInset),
         children: [
+          AppStyle.sectionHeader(context, "配置管理", isFirst: true),
           SettingsCard(
-            child: Padding(
-              padding: AppStyle.edgeInsetsA4,
+            child: IntrinsicHeight(
               child: Row(
                 children: [
                   Expanded(
-                    child: TextButton.icon(
-                      onPressed: controller.exportConfig,
-                      label: const Text("导出配置"),
-                      icon: const Icon(Remix.export_line),
+                    child: _buildQuickAction(
+                      context,
+                      icon: Remix.export_line,
+                      label: "导出配置",
+                      color: colorScheme.primary,
+                      onTap: controller.exportConfig,
                     ),
                   ),
-                  Expanded(
-                    child: TextButton.icon(
-                      onPressed: controller.importConfig,
-                      label: const Text("导入配置"),
-                      icon: const Icon(Remix.import_line),
-                    ),
+                  VerticalDivider(
+                    width: 0.5,
+                    thickness: 0.5,
+                    indent: 12,
+                    endIndent: 12,
+                    color: AppStyle.groupedCardBorderColor(context),
                   ),
                   Expanded(
-                    child: TextButton.icon(
-                      onPressed: controller.resetDefaultConfig,
-                      label: const Text("重置配置"),
-                      icon: const Icon(Remix.restart_line),
+                    child: _buildQuickAction(
+                      context,
+                      icon: Remix.import_line,
+                      label: "导入配置",
+                      color: colorScheme.primary,
+                      onTap: controller.importConfig,
+                    ),
+                  ),
+                  VerticalDivider(
+                    width: 0.5,
+                    thickness: 0.5,
+                    indent: 12,
+                    endIndent: 12,
+                    color: AppStyle.groupedCardBorderColor(context),
+                  ),
+                  Expanded(
+                    child: _buildQuickAction(
+                      context,
+                      icon: Remix.restart_line,
+                      label: "重置配置",
+                      color: colorScheme.error,
+                      onTap: controller.resetDefaultConfig,
                     ),
                   ),
                 ],
               ),
             ),
           ),
+          AppStyle.sectionHeader(context, "播放器高级设置"),
           Padding(
-            padding: AppStyle.edgeInsetsA12.copyWith(top: 24),
-            child: Text(
-              "播放器高级设置",
-              style: Get.textTheme.titleSmall,
-            ),
-          ),
-          Padding(
-            padding: AppStyle.edgeInsetsA12.copyWith(top: 0),
-            child: Text.rich(
-              TextSpan(
-                text: "请勿随意修改以下设置，除非你知道自己在做什么。\n在修改以下设置前，你应该先查阅",
-                children: [
-                  WidgetSpan(
-                    child: GestureDetector(
-                      onTap: () {
-                        launchUrlString("https://mpv.io/manual/stable/#video-output-drivers");
-                      },
-                      child: const Text(
-                        "MPV的文档",
-                        style: TextStyle(
-                          color: Colors.blue,
-                          fontSize: 12,
-                          decoration: TextDecoration.underline,
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: colorScheme.primary.withValues(alpha: isDark ? 0.12 : 0.06),
+                borderRadius: AppStyle.radius12,
+                border: Border.all(
+                  color: colorScheme.primary.withValues(alpha: 0.16),
+                  width: 0.75,
+                ),
+              ),
+              child: Text.rich(
+                TextSpan(
+                  text: "请勿随意修改以下参数，除非你明确了解其作用。修改前建议先查阅 ",
+                  children: [
+                    WidgetSpan(
+                      alignment: PlaceholderAlignment.baseline,
+                      baseline: TextBaseline.alphabetic,
+                      child: GestureDetector(
+                        onTap: () {
+                          launchUrlString("https://mpv.io/manual/stable/#video-output-drivers");
+                        },
+                        child: Text(
+                          "MPV 官方文档",
+                          style: TextStyle(
+                            color: colorScheme.primary,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            decoration: TextDecoration.underline,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
+                style: theme.textTheme.bodySmall?.copyWith(height: 1.45),
               ),
-              style: const TextStyle(fontSize: 12, color: Colors.grey),
             ),
           ),
           SettingsCard(
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Obx(
                   () => SettingsSwitch(
                     value: AppSettingsController.instance.customPlayerOutput.value,
                     title: "自定义输出驱动与硬件加速",
-                    onChanged: (e) {
-                      AppSettingsController.instance.setCustomPlayerOutput(e);
-                    },
+                    onChanged: AppSettingsController.instance.setCustomPlayerOutput,
                   ),
                 ),
                 AppStyle.divider,
                 Obx(
                   () => SettingsMenu(
-                    title: "视频输出驱动(--vo)",
+                    title: "视频输出驱动 (--vo)",
                     value: AppSettingsController.instance.videoOutputDriver.value,
                     valueMap: controller.videoOutputDrivers,
-                    onChanged: (e) {
-                      AppSettingsController.instance.setVideoOutputDriver(e);
-                    },
+                    onChanged: AppSettingsController.instance.setVideoOutputDriver,
                   ),
                 ),
                 AppStyle.divider,
                 Obx(
                   () => SettingsMenu(
-                    title: "音频输出驱动(--ao)",
+                    title: "音频输出驱动 (--ao)",
                     value: AppSettingsController.instance.audioOutputDriver.value,
                     valueMap: controller.audioOutputDrivers,
-                    onChanged: (e) {
-                      AppSettingsController.instance.setAudioOutputDriver(e);
-                    },
+                    onChanged: AppSettingsController.instance.setAudioOutputDriver,
                   ),
                 ),
                 AppStyle.divider,
                 Obx(
                   () => SettingsMenu(
-                    title: "硬件解码器(--hwdec)",
+                    title: "硬件解码器 (--hwdec)",
                     value: AppSettingsController.instance.videoHardwareDecoder.value,
                     valueMap: controller.hardwareDecoder,
-                    onChanged: (e) {
-                      AppSettingsController.instance.setVideoHardwareDecoder(e);
-                    },
+                    onChanged: AppSettingsController.instance.setVideoHardwareDecoder,
                   ),
                 ),
+                AppStyle.divider,
                 Obx(
                   () => SettingsSwitch(
                     value: AppSettingsController.instance.videoDoubleBuffering.value,
                     title: "自定义开启双重缓存",
-                    onChanged: (e) {
-                      AppSettingsController.instance.setVideoDoubleBuffering(e);
-                    },
+                    onChanged: AppSettingsController.instance.setVideoDoubleBuffering,
                   ),
                 ),
-                if (Platform.isWindows) AppStyle.divider,
-                if (Platform.isWindows)
+                if (Platform.isWindows) ...[
+                  AppStyle.divider,
                   Obx(
                     () => SettingsSwitch(
                       value: AppSettingsController.instance.enableRtxVsr.value,
                       title: "NVIDIA RTX VSR",
-                      subtitle: "N卡视频超分增强",
+                      subtitle: "N 卡视频超分增强",
                       onChanged: (e) async {
                         if (e) {
                           final confirm = await Utils.showAlertDialog(
@@ -168,122 +197,148 @@ class OtherSettingsPage extends GetView<OtherSettingsController> {
                       },
                     ),
                   ),
+                ],
               ],
             ),
           ),
-          Visibility(
-            visible: Platform.isWindows || Platform.isLinux || Platform.isMacOS,
-            child: Padding(
-              padding: AppStyle.edgeInsetsA12.copyWith(top: 24),
-              child: Text(
-                "窗口管理",
-                style: Get.textTheme.titleSmall,
+          if (isDesktop) ...[
+            AppStyle.sectionHeader(context, "窗口管理"),
+            SettingsCard(
+              child: Obx(
+                () => SettingsSwitch(
+                  value: AppSettingsController.instance.windowMaxAuto.value,
+                  title: "记忆窗口最大化",
+                  subtitle: "测试性功能，副屏可能存在未知问题",
+                  onChanged: controller.setWindowMaxAuto,
+                ),
               ),
             ),
-          ),
-          Visibility(
-            visible: Platform.isWindows || Platform.isLinux || Platform.isMacOS,
-            child: SettingsCard(
-              child: Column(
-                children: [
-                  Obx(
-                    () => SettingsSwitch(
-                      value: AppSettingsController.instance.windowMaxAuto.value,
-                      title: "记忆窗口最大化",
-                      subtitle: "测试性功能,副屏可能存在未知问题",
-                      onChanged: controller.setWindowMaxAuto,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          Padding(
-            padding: AppStyle.edgeInsetsA12.copyWith(top: 24),
-            child: Text(
-              "日志记录",
-              style: Get.textTheme.titleSmall,
-            ),
-          ),
+          ],
+          AppStyle.sectionHeader(context, "日志记录"),
           SettingsCard(
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Obx(
                   () => SettingsSwitch(
                     value: AppSettingsController.instance.logEnable.value,
                     title: "开启日志记录",
-                    subtitle: "开启后将记录调试日志，可以将日志文件提供给开发者用于排查问题",
+                    subtitle: "记录调试日志，可导出提供给开发者排查问题",
                     onChanged: controller.setLogEnable,
                   ),
                 ),
-                Visibility(
-                  visible: Platform.isAndroid,
-                  child: Obx(
+                if (Platform.isAndroid) ...[
+                  AppStyle.divider,
+                  Obx(
                     () => SettingsSwitch(
                       value: AppSettingsController.instance.firebaseEnable.value,
                       title: "开启崩溃分析",
-                      subtitle: "开启后应用崩溃时自动上传脱敏崩溃日志给开发者用于排查问题",
+                      subtitle: "应用崩溃时自动上传脱敏崩溃日志用于排查问题",
                       onChanged: controller.setFirebaseEnable,
                     ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
-          ListTile(
-            contentPadding: AppStyle.edgeInsetsL12,
-            visualDensity: VisualDensity.compact,
-            title: Text(
-              "日志列表",
-              style: Get.textTheme.titleSmall,
-            ),
+          AppStyle.sectionHeader(
+            context,
+            "日志列表",
             trailing: TextButton.icon(
-              onPressed: () {
-                controller.cleanLog();
-              },
+              onPressed: controller.cleanLog,
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              ),
+              icon: const Icon(Icons.delete_sweep_rounded, size: 17),
               label: const Text("清空日志"),
-              icon: const Icon(Icons.clear_all),
             ),
           ),
           SettingsCard(
-            child: SizedBox(
-              height: 300,
-              child: Obx(
-                () => ListView.separated(
+            child: Obx(() {
+              if (controller.logFiles.isEmpty) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
+                  child: Center(
+                    child: Text(
+                      "暂无日志文件",
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
+                );
+              }
+              return ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 320),
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  padding: EdgeInsets.zero,
                   itemCount: controller.logFiles.length,
-                  separatorBuilder: (context, index) => AppStyle.divider,
+                  separatorBuilder: (_, __) => AppStyle.divider,
                   itemBuilder: (context, index) {
-                    var item = controller.logFiles[index];
+                    final item = controller.logFiles[index];
                     return ListTile(
-                      visualDensity: VisualDensity.compact,
-                      contentPadding: AppStyle.edgeInsetsL12.copyWith(right: 4),
-                      title: Text(item.name),
+                      contentPadding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+                      title: Text(
+                        item.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                       subtitle: Text(Utils.parseFileSize(item.size)),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           if (!Platform.isLinux)
                             IconButton(
-                              onPressed: () {
-                                controller.shareLogFile(item);
-                              },
-                              icon: const Icon(Icons.share),
+                              tooltip: "分享日志",
+                              onPressed: () => controller.shareLogFile(item),
+                              icon: const Icon(Icons.share_rounded, size: 20),
                             ),
                           IconButton(
-                            onPressed: () {
-                              controller.saveLogFile(item);
-                            },
-                            icon: const Icon(Icons.save),
+                            tooltip: "保存日志",
+                            onPressed: () => controller.saveLogFile(item),
+                            icon: const Icon(Icons.save_alt_rounded, size: 20),
                           ),
                         ],
                       ),
                     );
                   },
                 ),
-              ),
-            ),
+              );
+            }),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildQuickAction(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    final theme = Theme.of(context);
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 22, color: color),
+            const SizedBox(height: 6),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: color,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

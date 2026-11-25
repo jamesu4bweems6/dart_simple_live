@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:simple_live_app/app/app_style.dart';
 import 'package:simple_live_app/app/constant.dart';
@@ -57,7 +57,7 @@ class RemoteSyncRoomController extends BaseController {
 
   void createRoom() async {
     try {
-      var resp = await signalR.createRoom();
+      final resp = await signalR.createRoom();
       if (resp.isSuccess) {
         currentRoomId.value = resp.data!;
         _startTimer();
@@ -65,14 +65,13 @@ class RemoteSyncRoomController extends BaseController {
         SmartDialog.showToast(resp.message);
         Get.back();
       }
-    } catch (e) {
+    } catch (_) {
       SmartDialog.showToast("创建房间失败");
       Get.back();
     }
   }
 
   void _startTimer() {
-    // 倒计时5分钟，自动关闭页面
     countDown.value = 600;
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       countDown--;
@@ -85,12 +84,12 @@ class RemoteSyncRoomController extends BaseController {
 
   void joinRoom(String roomId) async {
     try {
-      var resp = await signalR.joinRoom(roomId);
+      final resp = await signalR.joinRoom(roomId);
       if (!resp.isSuccess) {
         SmartDialog.showToast(resp.message);
         Get.back();
       }
-    } catch (e) {
+    } catch (_) {
       SmartDialog.showToast("加入房间失败");
       Get.back();
     }
@@ -122,12 +121,12 @@ class RemoteSyncRoomController extends BaseController {
 
   void onReceiveFavorite(bool overlay, String data) async {
     try {
-      var jsonBody = json.decode(data);
+      final jsonBody = json.decode(data);
       if (overlay) {
         await DBService.instance.followBox.clear();
       }
       for (var item in jsonBody) {
-        var user = FollowUser.fromJson(item);
+        final user = FollowUser.fromJson(item);
         await DBService.instance.followBox.put(user.id, user);
       }
       SmartDialog.showToast('已同步关注用户列表');
@@ -141,15 +140,14 @@ class RemoteSyncRoomController extends BaseController {
 
   void onReceiveHistory(bool overlay, String data) async {
     try {
-      var jsonBody = json.decode(data);
+      final jsonBody = json.decode(data);
       if (overlay) {
         await DBService.instance.historyBox.clear();
       }
       for (var item in jsonBody) {
-        var history = History.fromJson(item);
+        final history = History.fromJson(item);
         if (DBService.instance.historyBox.containsKey(history.id)) {
-          var old = DBService.instance.historyBox.get(history.id);
-          //如果本地的更新时间比较新，就不更新
+          final old = DBService.instance.historyBox.get(history.id);
           if (old!.updateTime.isAfter(history.updateTime)) {
             continue;
           }
@@ -166,12 +164,11 @@ class RemoteSyncRoomController extends BaseController {
 
   void onReceiveShieldWord(bool overlay, String data) async {
     try {
-      var jsonBody = json.decode(data);
+      final jsonBody = json.decode(data);
       if (overlay) {
         AppSettingsController.instance.clearShieldList();
       }
       for (var item in jsonBody) {
-        // add to Hive
         AppSettingsController.instance.addShieldList(item);
       }
       SmartDialog.showToast('已同步屏蔽词');
@@ -183,10 +180,7 @@ class RemoteSyncRoomController extends BaseController {
 
   void onReceiveBiliAccount(bool overlay, String data) async {
     try {
-      var jsonBody = json.decode(data);
-      // var cookie = jsonBody['cookie'];
-      // BiliBiliAccountService.instance.setCookie(cookie);
-      // BiliBiliAccountService.instance.loadUserInfo();
+      json.decode(data);
       SmartDialog.showToast('已同步哔哩哔哩账号');
     } catch (e) {
       SmartDialog.showToast("同步失败:$e");
@@ -195,7 +189,7 @@ class RemoteSyncRoomController extends BaseController {
   }
 
   Future<bool> showOverlayDialog() async {
-    var overlay = await Utils.showAlertDialog(
+    final overlay = await Utils.showAlertDialog(
       "是否覆盖远端数据？",
       title: "数据覆盖",
       confirm: "覆盖",
@@ -211,12 +205,12 @@ class RemoteSyncRoomController extends BaseController {
         return;
       }
 
-      var overlay = await showOverlayDialog();
+      final overlay = await showOverlayDialog();
       SmartDialog.showLoading(msg: "发送中...");
-      var users = DBService.instance.getFollowList();
-      var data = json.encode(users.map((e) => e.toJson()).toList());
+      final users = DBService.instance.getFollowList();
+      final data = json.encode(users.map((e) => e.toJson()).toList());
 
-      var resp = await signalR.sendContent(
+      final resp = await signalR.sendContent(
         roomName: currentRoomId.value,
         action: "SendFavorite",
         overlay: overlay,
@@ -241,11 +235,11 @@ class RemoteSyncRoomController extends BaseController {
         SmartDialog.showToast("无设备连接");
         return;
       }
-      var overlay = await showOverlayDialog();
+      final overlay = await showOverlayDialog();
       SmartDialog.showLoading(msg: "发送中...");
-      var histores = DBService.instance.getHistories();
-      var data = json.encode(histores.map((e) => e.toJson()).toList());
-      var resp = await signalR.sendContent(
+      final histories = DBService.instance.getHistories();
+      final data = json.encode(histories.map((e) => e.toJson()).toList());
+      final resp = await signalR.sendContent(
         roomName: currentRoomId.value,
         action: "SendHistory",
         overlay: overlay,
@@ -270,12 +264,12 @@ class RemoteSyncRoomController extends BaseController {
         SmartDialog.showToast("无设备连接");
         return;
       }
-      var overlay = await showOverlayDialog();
+      final overlay = await showOverlayDialog();
       SmartDialog.showLoading(msg: "发送中...");
-      var shieldList = AppSettingsController.instance.shieldList;
-      var data = json.encode(shieldList.toList());
+      final shieldList = AppSettingsController.instance.shieldList;
+      final data = json.encode(shieldList.toList());
 
-      var resp = await signalR.sendContent(
+      final resp = await signalR.sendContent(
         roomName: currentRoomId.value,
         action: "SendShieldWord",
         overlay: overlay,
@@ -300,19 +294,13 @@ class RemoteSyncRoomController extends BaseController {
         SmartDialog.showToast("无设备连接");
         return;
       }
-      // if (!BiliBiliAccountService.instance.logined.value) {
-      //   SmartDialog.showToast("未登录哔哩哔哩");
-      //   return;
-      // }
       SmartDialog.showLoading(msg: "发送中...");
 
-      var resp = await signalR.sendContent(
+      final resp = await signalR.sendContent(
         roomName: currentRoomId.value,
         action: "SendBiliAccount",
         overlay: true,
-        content: json.encode({
-          // "cookie": BiliBiliAccountService.instance.cookie,
-        }),
+        content: json.encode({}),
       );
       if (resp.isSuccess) {
         SmartDialog.showToast("已发送哔哩哔哩账号");
@@ -330,26 +318,45 @@ class RemoteSyncRoomController extends BaseController {
   void showQRInfo() {
     Utils.showBottomSheet(
       title: "房间信息",
-      child: Column(
-        children: [
-          QrImageView(
-            data: currentRoomId.value,
-            version: QrVersions.auto,
-            backgroundColor: Colors.white,
-            padding: AppStyle.edgeInsetsA12,
-            size: 200,
-          ),
-          AppStyle.vGap24,
-          Text(
-            currentRoomId.value,
-            textAlign: TextAlign.center,
-            style: Get.textTheme.titleLarge,
-          ),
-          const Text(
-            "请使用其他Simple Live客户端扫描上方二维码\n建立连接后可选择需要同步的数据",
-            textAlign: TextAlign.center,
-          ),
-        ],
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: AppStyle.radius16,
+                border: Border.all(
+                  color: Colors.black.withValues(alpha: 0.06),
+                  width: 1,
+                ),
+              ),
+              child: QrImageView(
+                data: currentRoomId.value,
+                version: QrVersions.auto,
+                backgroundColor: Colors.white,
+                padding: const EdgeInsets.all(4),
+                size: 196,
+              ),
+            ),
+            AppStyle.vGap16,
+            SelectableText(
+              currentRoomId.value,
+              textAlign: TextAlign.center,
+              style: Get.textTheme.headlineSmall?.copyWith(
+                letterSpacing: 2.0,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            AppStyle.vGap8,
+            Text(
+              "请使用其他 Slive 客户端扫描上方二维码\n建立连接后可选择需要同步的数据",
+              textAlign: TextAlign.center,
+              style: Get.textTheme.bodySmall?.copyWith(height: 1.5),
+            ),
+          ],
+        ),
       ),
     );
   }

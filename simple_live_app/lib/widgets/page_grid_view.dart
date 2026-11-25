@@ -1,28 +1,34 @@
 import 'dart:io';
 
 import 'package:easy_refresh/easy_refresh.dart';
+import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
+import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:simple_live_app/app/controller/base_controller.dart';
+import 'package:simple_live_app/widgets/glass/glass_widgets.dart';
 import 'package:simple_live_app/widgets/status/app_empty_widget.dart';
 import 'package:simple_live_app/widgets/status/app_error_widget.dart';
 import 'package:simple_live_app/widgets/status/app_loadding_widget.dart';
-import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
-import 'package:get/get.dart';
 
 class PageGridView extends StatelessWidget {
   final BasePageController pageController;
   final IndexedWidgetBuilder itemBuilder;
   final EdgeInsets? padding;
+  final EdgeInsetsGeometry? contentPadding;
+  final double? bottomPadding;
   final bool firstRefresh;
   final Function()? onLoginSuccess;
   final bool showPageLoadding;
   final double crossAxisSpacing, mainAxisSpacing;
   final int crossAxisCount;
   final bool showPCRefreshButton;
+
   const PageGridView({
     required this.itemBuilder,
     required this.pageController,
     this.padding,
+    this.contentPadding,
+    this.bottomPadding,
     this.firstRefresh = false,
     this.showPageLoadding = false,
     this.onLoginSuccess,
@@ -33,25 +39,48 @@ class PageGridView extends StatelessWidget {
     super.key,
   });
 
+  EdgeInsets? _resolvePadding(BuildContext context) {
+    final resolved = (contentPadding ?? padding)?.resolve(Directionality.of(context));
+    if (bottomPadding == null) {
+      return resolved;
+    }
+    if (resolved == null) {
+      return EdgeInsets.only(bottom: bottomPadding!);
+    }
+    return resolved.copyWith(bottom: resolved.bottom + bottomPadding!);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isDesktop = Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+    final effectivePadding = _resolvePadding(context);
+
     return Obx(
       () => Stack(
         children: [
           EasyRefresh(
-            header: MaterialHeader(
-              processedDuration: const Duration(milliseconds: 400),
-            ),
-            footer: MaterialFooter(
-              processedDuration: const Duration(milliseconds: 400),
-            ),
+            header: GlassPlatform.isIOS
+                ? const CupertinoHeader(
+                    processedDuration: Duration(milliseconds: 300),
+                    safeArea: true,
+                  )
+                : const MaterialHeader(
+                    processedDuration: Duration(milliseconds: 350),
+                  ),
+            footer: GlassPlatform.isIOS
+                ? const CupertinoFooter(
+                    processedDuration: Duration(milliseconds: 300),
+                  )
+                : const MaterialFooter(
+                    processedDuration: Duration(milliseconds: 350),
+                  ),
             scrollController: pageController.scrollController,
             controller: pageController.easyRefreshController,
             refreshOnStart: firstRefresh,
             onLoad: pageController.loadData,
             onRefresh: pageController.refreshData,
             child: MasonryGridView.count(
-              padding: padding,
+              padding: effectivePadding,
               itemCount: pageController.list.length,
               itemBuilder: itemBuilder,
               crossAxisCount: crossAxisCount,
@@ -59,65 +88,50 @@ class PageGridView extends StatelessWidget {
               mainAxisSpacing: mainAxisSpacing,
             ),
           ),
-          Positioned(
-            bottom: 0,
-            left: 0,
-            right: 0,
-            child: // 加载更多按钮
-                Visibility(
-              visible: (Platform.isWindows || Platform.isLinux || Platform.isMacOS) &&
-                  pageController.canLoadMore.value &&
-                  !pageController.pageLoadding.value &&
-                  !pageController.pageEmpty.value,
+          if (isDesktop &&
+              pageController.canLoadMore.value &&
+              !pageController.pageLoadding.value &&
+              !pageController.pageEmpty.value)
+            Positioned(
+              bottom: 12,
+              left: 0,
+              right: 0,
               child: Center(
-                child: TextButton(
+                child: GlassButton(
+                  label: "加载更多",
                   onPressed: pageController.loadData,
-                  child: const Text("加载更多"),
                 ),
               ),
             ),
-          ),
-          Positioned(
-            bottom: 12,
-            right: 12,
-            child: // 加载更多按钮
-                Visibility(
-              visible: (Platform.isWindows || Platform.isLinux || Platform.isMacOS) &&
-                  pageController.canLoadMore.value &&
-                  !pageController.pageLoadding.value &&
-                  !pageController.pageEmpty.value &&
-                  showPCRefreshButton,
-              child: Center(
-                child: IconButton(
-                  style: IconButton.styleFrom(
-                    backgroundColor: Get.theme.cardColor.withAlpha(200),
-                    elevation: 4,
-                  ),
-                  onPressed: () {
-                    pageController.refreshData();
-                  },
-                  icon: const Icon(Icons.refresh),
-                ),
+          if (isDesktop &&
+              pageController.canLoadMore.value &&
+              !pageController.pageLoadding.value &&
+              !pageController.pageEmpty.value &&
+              showPCRefreshButton)
+            Positioned(
+              bottom: 16,
+              right: 16,
+              child: GlassButton(
+                sfSymbol: 'arrow.clockwise',
+                icon: Icons.refresh_rounded,
+                tooltip: "刷新",
+                size: 42,
+                onPressed: () {
+                  pageController.refreshData();
+                },
               ),
             ),
-          ),
-          Offstage(
-            offstage: !pageController.pageEmpty.value,
-            child: AppEmptyWidget(
+          if (pageController.pageEmpty.value)
+            AppEmptyWidget(
               onRefresh: () => pageController.refreshData(),
             ),
-          ),
-          Offstage(
-            offstage: !(showPageLoadding && pageController.pageLoadding.value),
-            child: const AppLoaddingWidget(),
-          ),
-          Offstage(
-            offstage: !pageController.pageError.value,
-            child: AppErrorWidget(
+          if (showPageLoadding && pageController.pageLoadding.value)
+            const AppLoaddingWidget(),
+          if (pageController.pageError.value)
+            AppErrorWidget(
               errorMsg: pageController.errorMsg.value,
               onRefresh: () => pageController.refreshData(),
             ),
-          ),
         ],
       ),
     );

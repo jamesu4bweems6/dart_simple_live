@@ -4,6 +4,7 @@ import 'package:simple_live_app/app/app_style.dart';
 import 'package:simple_live_app/app/sites.dart';
 import 'package:simple_live_app/app/utils.dart';
 import 'package:simple_live_app/routes/app_navigation.dart';
+import 'package:simple_live_app/widgets/glass/glass_widgets.dart';
 import 'package:simple_live_app/widgets/net_image.dart';
 import 'package:simple_live_app/widgets/shadow_card.dart';
 import 'package:simple_live_core/simple_live_core.dart';
@@ -13,11 +14,21 @@ class LiveRoomCard extends StatelessWidget {
   final LiveRoomItem item;
   final Function()? onLongPress;
   final Function()? onFollowRemove;
-  const LiveRoomCard(this.site, this.item, {super.key, this.onLongPress, this.onFollowRemove});
+
+  const LiveRoomCard(
+    this.site,
+    this.item, {
+    super.key,
+    this.onLongPress,
+    this.onFollowRemove,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
     return ShadowCard(
+      radius: 16,
       onTap: () {
         AppNavigator.toLiveRoomDetail(site: site, roomId: item.roomId);
       },
@@ -25,67 +36,82 @@ class LiveRoomCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Stack(
-            children: [
-              ClipRRect(
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(8),
-                  topRight: Radius.circular(8),
-                ),
-                child: NetImage(
+          AspectRatio(
+            aspectRatio: 16 / 9,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                NetImage(
                   item.cover,
                   fit: BoxFit.cover,
-                  height: 110,
                   width: double.infinity,
+                  height: double.infinity,
                 ),
-              ),
-              Positioned(
-                right: 0,
-                left: 0,
-                bottom: 0,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 4,
-                    vertical: 8,
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: 40,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.bottomCenter,
+                        end: Alignment.topCenter,
+                        colors: [
+                          Colors.black.withValues(alpha: 0.50),
+                          Colors.transparent,
+                        ],
+                      ),
+                    ),
                   ),
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.bottomCenter,
-                      end: Alignment.topCenter,
-                      colors: [
-                        Colors.black87,
-                        Colors.transparent,
+                ),
+                Positioned(
+                  left: 8,
+                  bottom: 8,
+                  child: GlassBadge(
+                    backgroundColor: Colors.black.withValues(alpha: 0.48),
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                    child: Icon(
+                      site.iconData,
+                      color: Colors.white,
+                      size: 13,
+                    ),
+                  ),
+                ),
+                Positioned(
+                  right: 8,
+                  bottom: 8,
+                  child: GlassBadge(
+                    backgroundColor: Colors.black.withValues(alpha: 0.48),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Remix.fire_fill,
+                          color: Color(0xFFFFA726),
+                          size: 12,
+                        ),
+                        const SizedBox(width: 3),
+                        Text(
+                          Utils.onlineToString(item.online),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                            height: 1.15,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
                       ],
                     ),
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      Icon(
-                        site.iconData,
-                        color: Colors.white,
-                        size: 14,
-                      ),
-                      AppStyle.hGap4,
-                      Text(
-                        Utils.onlineToString(item.online),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Colors.white,
-                        ),
-                      )
-                    ],
-                  ),
                 ),
-              ),
-            ],
-          ),
-          // like ListTitle, but listTile is oversized
-          Padding(
-            padding: AppStyle.edgeInsetsH8.copyWith(
-              top: 8,
-              bottom: 8,
+              ],
             ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(11, 10, 11, 11),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
@@ -98,34 +124,51 @@ class LiveRoomCard extends StatelessWidget {
                         item.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
+                        style: AppStyle.cardTitleStyle(context),
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        item.userName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          height: 1.4,
-                          fontSize: 12,
-                          color: Colors.grey,
-                        ),
+                      const SizedBox(height: 5),
+                      Row(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(4),
+                            child: Image.asset(
+                              site.logo,
+                              width: 14,
+                              height: 14,
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              item.userName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppStyle.cardMetaStyle(context),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
                 if (onFollowRemove != null) ...[
-                  const SizedBox(width: 4),
+                  AppStyle.hGap4,
                   IconButton(
                     onPressed: onFollowRemove,
                     visualDensity: VisualDensity.compact,
                     padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                    icon: const Icon(Remix.dislike_line),
-                  )
-                ]
+                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                    icon: Icon(
+                      Remix.dislike_line,
+                      size: 18,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ],
             ),
-          )
+          ),
         ],
       ),
     );

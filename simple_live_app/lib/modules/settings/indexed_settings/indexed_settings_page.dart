@@ -1,9 +1,10 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:get/get.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:simple_live_app/app/app_style.dart';
 import 'package:simple_live_app/app/constant.dart';
 import 'package:simple_live_app/app/sites.dart';
 import 'package:simple_live_app/modules/settings/indexed_settings/indexed_settings_controller.dart';
+import 'package:simple_live_app/widgets/glass/glass_widgets.dart';
 import 'package:simple_live_app/widgets/settings/settings_card.dart';
 
 class IndexedSettingsPage extends GetView<IndexedSettingsController> {
@@ -11,75 +12,168 @@ class IndexedSettingsPage extends GetView<IndexedSettingsController> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final topInset = GlassPlatform.useNativeGlass ? GlassHeaderBar.topContentInset(context) : 12.0;
+    final bottomInset = MediaQuery.paddingOf(context).bottom + 24;
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text("主页设置"),
+      extendBodyBehindAppBar: GlassPlatform.useNativeGlass,
+      appBar: const GlassHeaderBar(
+        titleText: "首页设置",
       ),
       body: ListView(
-        padding: AppStyle.edgeInsetsA12,
+        padding: EdgeInsets.fromLTRB(16, topInset, 16, bottomInset),
         children: [
-          Padding(
-            padding: AppStyle.edgeInsetsA12.copyWith(top: 0),
-            child: Text(
-              "主页排序 (长按拖动排序，重启后生效)",
-              style: Get.textTheme.titleSmall,
+          AppStyle.sectionHeader(
+            context,
+            "主页排序",
+            isFirst: true,
+            trailing: Text(
+              "长按拖动 · 重启生效",
+              style: AppStyle.cardMetaStyle(context),
             ),
           ),
           SettingsCard(
-            child: Obx(
-              () => ReorderableListView(
+            child: Obx(() {
+              final keys = controller.homeSort.toList();
+              return ReorderableListView(
                 shrinkWrap: true,
+                buildDefaultDragHandles: true,
                 physics: const NeverScrollableScrollPhysics(),
+                proxyDecorator: (child, index, animation) {
+                  return Material(
+                    elevation: 6,
+                    color: AppStyle.groupedCardColor(context),
+                    borderRadius: AppStyle.radius12,
+                    child: child,
+                  );
+                },
                 onReorderItem: controller.updateHomeSort,
-                children: controller.homeSort.map(
-                  (key) {
-                    var e = Constant.allHomePages[key]!;
-                    return ListTile(
-                      key: ValueKey(e.title),
-                      title: Text(e.title),
-                      visualDensity: VisualDensity.compact,
-                      leading: Icon(e.iconData),
-                      trailing: const Icon(Icons.drag_handle),
-                    );
-                  },
-                ).toList(),
-              ),
-            ),
+                children: [
+                  for (int i = 0; i < keys.length; i++)
+                    _buildHomeSortTile(
+                      context,
+                      key: ValueKey(Constant.allHomePages[keys[i]]!.title),
+                      item: Constant.allHomePages[keys[i]]!,
+                      showDivider: i < keys.length - 1,
+                      colorScheme: colorScheme,
+                    ),
+                ],
+              );
+            }),
           ),
-          Padding(
-            padding: AppStyle.edgeInsetsA12.copyWith(top: 24),
-            child: Text(
-              "平台排序 (长按拖动排序，重启后生效)",
-              style: Get.textTheme.titleSmall,
+          AppStyle.sectionHeader(
+            context,
+            "平台排序",
+            trailing: Text(
+              "长按拖动 · 重启生效",
+              style: AppStyle.cardMetaStyle(context),
             ),
           ),
           SettingsCard(
-            child: Obx(
-              () => ReorderableListView(
+            child: Obx(() {
+              final keys =
+                  controller.siteSort.where((key) => Sites.allSites[key]?.name != 'Twitch').toList();
+              return ReorderableListView(
                 shrinkWrap: true,
+                buildDefaultDragHandles: true,
                 physics: const NeverScrollableScrollPhysics(),
+                proxyDecorator: (child, index, animation) {
+                  return Material(
+                    elevation: 6,
+                    color: AppStyle.groupedCardColor(context),
+                    borderRadius: AppStyle.radius12,
+                    child: child,
+                  );
+                },
                 onReorderItem: controller.updateSiteSort,
-                children: controller.siteSort.where((key) => Sites.allSites[key]?.name != 'Twitch').map(
-                  (key) {
-                    var e = Sites.allSites[key]!;
-                    return ListTile(
-                      key: ValueKey(e.id),
-                      visualDensity: VisualDensity.compact,
-                      title: Text(e.name),
-                      leading: Image.asset(
-                        e.logo,
-                        width: 24,
-                        height: 24,
-                      ),
-                      trailing: const Icon(Icons.drag_handle),
-                    );
-                  },
-                ).toList(),
-              ),
-            ),
+                children: [
+                  for (int i = 0; i < keys.length; i++)
+                    _buildSiteSortTile(
+                      context,
+                      key: ValueKey(Sites.allSites[keys[i]]!.id),
+                      site: Sites.allSites[keys[i]]!,
+                      showDivider: i < keys.length - 1,
+                      colorScheme: colorScheme,
+                      isDark: isDark,
+                    ),
+                ],
+              );
+            }),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildHomeSortTile(
+    BuildContext context, {
+    required Key key,
+    required HomePageItem item,
+    required bool showDivider,
+    required ColorScheme colorScheme,
+  }) {
+    return Column(
+      key: key,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ListTile(
+          contentPadding: AppStyle.edgeInsetsH16,
+          leading: Icon(
+            item.iconData,
+            size: 21,
+            color: colorScheme.primary,
+          ),
+          title: Text(item.title),
+          trailing: Icon(
+            Icons.drag_handle_rounded,
+            color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+          ),
+        ),
+        if (showDivider) AppStyle.divider,
+      ],
+    );
+  }
+
+  Widget _buildSiteSortTile(
+    BuildContext context, {
+    required Key key,
+    required Site site,
+    required bool showDivider,
+    required ColorScheme colorScheme,
+    required bool isDark,
+  }) {
+    return Column(
+      key: key,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ListTile(
+          contentPadding: AppStyle.edgeInsetsH16,
+          leading: Container(
+            width: 32,
+            height: 32,
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.06)
+                  : colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
+              borderRadius: AppStyle.radius8,
+            ),
+            child: Image.asset(
+              site.logo,
+              fit: BoxFit.contain,
+            ),
+          ),
+          title: Text(site.name),
+          trailing: Icon(
+            Icons.drag_handle_rounded,
+            color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+          ),
+        ),
+        if (showDivider) AppStyle.divider,
+      ],
     );
   }
 }
