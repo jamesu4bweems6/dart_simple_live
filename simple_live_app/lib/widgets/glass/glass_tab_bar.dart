@@ -25,6 +25,9 @@ class GlassTabItem {
 /// Native iOS 26 floating Liquid Glass `UITabBar` on iOS, and a modern floating
 /// Material 3 navigation dock on non-iOS platforms.
 class GlassTabBar extends StatefulWidget {
+  static const double nativeHeight = 88.0;
+  static const double fallbackHeight = 68.0;
+
   const GlassTabBar({
     super.key,
     required this.items,
@@ -148,25 +151,23 @@ class _GlassTabBarState extends State<GlassTabBar> {
   Widget _buildNativeIosTabBar(BuildContext context) {
     final params = _buildNativeParams(context);
     _lastParamsSignature ??= _computeSignature(params);
+    // UIKit's UITabBarController supplies its own full-size iOS 26 Liquid Glass
+    // floating capsule, side margins, and home-indicator inset. Do not wrap in
+    // SafeArea or ClipRRect.
+    final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
 
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: 2),
-        child: SizedBox(
-          height: 62,
-          width: double.infinity,
-          child: UiKitView(
-            viewType: 'slive/glass_tab_bar',
-            layoutDirection: TextDirection.ltr,
-            creationParams: params,
-            creationParamsCodec: const StandardMessageCodec(),
-            onPlatformViewCreated: _onPlatformViewCreated,
-            gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
-              Factory<EagerGestureRecognizer>(() => EagerGestureRecognizer()),
-            },
-          ),
-        ),
+    return SizedBox(
+      height: GlassTabBar.nativeHeight + bottomInset,
+      width: double.infinity,
+      child: UiKitView(
+        viewType: 'slive/glass_tab_bar',
+        layoutDirection: TextDirection.ltr,
+        creationParams: params,
+        creationParamsCodec: const StandardMessageCodec(),
+        onPlatformViewCreated: _onPlatformViewCreated,
+        gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
+          Factory<EagerGestureRecognizer>(() => EagerGestureRecognizer()),
+        },
       ),
     );
   }
@@ -181,15 +182,15 @@ class _GlassTabBarState extends State<GlassTabBar> {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
         child: Container(
-          height: 62,
+          height: GlassTabBar.fallbackHeight,
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           decoration: BoxDecoration(
             color: isDark
                 ? colorScheme.surfaceContainerHigh.withValues(alpha: 0.96)
                 : colorScheme.surface.withValues(alpha: 0.98),
-            borderRadius: BorderRadius.circular(32),
+            borderRadius: BorderRadius.circular(34),
             border: Border.all(
               color: colorScheme.outlineVariant.withValues(alpha: isDark ? 0.32 : 0.55),
               width: 0.8,
@@ -210,7 +211,7 @@ class _GlassTabBarState extends State<GlassTabBar> {
                 child: Material(
                   color: Colors.transparent,
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(26),
+                    borderRadius: BorderRadius.circular(28),
                     onTap: () {
                       if (selected && widget.onReselect != null) {
                         widget.onReselect!(i);
@@ -225,24 +226,24 @@ class _GlassTabBarState extends State<GlassTabBar> {
                         color: selected
                             ? activeColor.withValues(alpha: isDark ? 0.22 : 0.12)
                             : Colors.transparent,
-                        borderRadius: BorderRadius.circular(26),
+                        borderRadius: BorderRadius.circular(28),
                       ),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Icon(
                             selected ? item.activeIcon : item.icon,
-                            size: 22,
+                            size: 24,
                             color: selected ? activeColor : inactiveColor,
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 3),
                           Text(
                             item.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 11,
-                              height: 1.1,
+                              fontSize: 11.5,
+                              height: 1.15,
                               fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                               color: selected ? activeColor : inactiveColor,
                             ),

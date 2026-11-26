@@ -55,7 +55,7 @@ class GlassHeaderBar extends StatelessWidget implements PreferredSizeWidget {
     double extra = 12,
   }) {
     final bottomPadding = MediaQuery.paddingOf(context).bottom;
-    final barHeight = GlassPlatform.useNativeGlass ? 64.0 : 72.0;
+    final barHeight = GlassPlatform.useNativeGlass ? 88.0 : 80.0;
     return bottomPadding + barHeight + extra;
   }
 

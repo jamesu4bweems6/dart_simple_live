@@ -1,13 +1,24 @@
 import Flutter
 import UIKit
 
-private final class StandaloneLiquidGlassTabBar: UITabBar {
-  override func sizeThatFits(_ size: CGSize) -> CGSize {
-    var fitted = super.sizeThatFits(size)
-    if size.height > 0 {
-      fitted.height = max(fitted.height, size.height)
+private final class DockHostView: UIView {
+  var onWindowChanged: (() -> Void)?
+  var tabBarProvider: (() -> UITabBar?)?
+
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    onWindowChanged?()
+  }
+
+  override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+    guard let tabBar = tabBarProvider?(), tabBar.window != nil, !tabBar.bounds.isEmpty else {
+      return super.hitTest(point, with: event)
     }
-    return fitted
+    let tabBarPoint = convert(point, to: tabBar)
+    if tabBar.bounds.insetBy(dx: -12, dy: -12).contains(tabBarPoint) {
+      return super.hitTest(point, with: event)
+    }
+    return nil
   }
 }
 
@@ -37,9 +48,9 @@ final class LiquidGlassTabBarViewFactory: NSObject, FlutterPlatformViewFactory {
   }
 }
 
-final class LiquidGlassTabBarView: NSObject, FlutterPlatformView, UITabBarDelegate {
-  private let containerView: UIView
-  private let tabBar: StandaloneLiquidGlassTabBar
+final class LiquidGlassTabBarView: NSObject, FlutterPlatformView, UITabBarControllerDelegate {
+  private let containerView: DockHostView
+  private let tabBarController: UITabBarController
   private let channel: FlutterMethodChannel
 
   private var currentSelectedIndex: Int = 0
@@ -51,8 +62,8 @@ final class LiquidGlassTabBarView: NSObject, FlutterPlatformView, UITabBarDelega
     args: Any?,
     messenger: FlutterBinaryMessenger
   ) {
-    containerView = UIView(frame: frame)
-    tabBar = StandaloneLiquidGlassTabBar(frame: .zero)
+    containerView = DockHostView(frame: frame)
+    tabBarController = UITabBarController()
     channel = FlutterMethodChannel(
       name: "slive/glass_tab_bar_\(viewId)",
       binaryMessenger: messenger
@@ -62,21 +73,33 @@ final class LiquidGlassTabBarView: NSObject, FlutterPlatformView, UITabBarDelega
     containerView.isOpaque = false
     containerView.backgroundColor = .clear
     containerView.clipsToBounds = false
+    containerView.tabBarProvider = { [weak self] in
+      self?.tabBarController.tabBar
+    }
 
-    tabBar.translatesAutoresizingMaskIntoConstraints = false
-    tabBar.delegate = self
-    tabBar.isTranslucent = true
-    tabBar.clipsToBounds = false
+    tabBarController.loadViewIfNeeded()
+    tabBarController.view.backgroundColor = .clear
+    tabBarController.view.isOpaque = false
+    tabBarController.view.clipsToBounds = false
+    tabBarController.delegate = self
 
-    configureAppearance()
-    containerView.addSubview(tabBar)
+    // Keep the floating bottom dock on iPad/regular widths instead of switching to a top tab bar.
+    if #available(iOS 17.0, *) {
+      tabBarController.traitOverrides.horizontalSizeClass = .compact
+    }
+    if #available(iOS 18.0, *) {
+      tabBarController.mode = .tabBar
+    }
 
-    NSLayoutConstraint.activate([
-      tabBar.leadingAnchor.constraint(equalTo: containerView.leadingAnchor),
-      tabBar.trailingAnchor.constraint(equalTo: containerView.trailingAnchor),
-      tabBar.topAnchor.constraint(equalTo: containerView.topAnchor),
-      tabBar.bottomAnchor.constraint(equalTo: containerView.bottomAnchor),
-    ])
+    configureLegacyAppearanceIfNeeded()
+
+    tabBarController.view.frame = containerView.bounds
+    tabBarController.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    containerView.addSubview(tabBarController.view)
+
+    containerView.onWindowChanged = { [weak self] in
+      self?.updateContainment()
+    }
 
     if let params = args as? [String: Any] {
       apply(params: params)
@@ -99,36 +122,73 @@ final class LiquidGlassTabBarView: NSObject, FlutterPlatformView, UITabBarDelega
   }
 
   deinit {
-    tabBar.delegate = nil
+    tabBarController.delegate = nil
     channel.setMethodCallHandler(nil)
+    if tabBarController.parent != nil {
+      detachController()
+    }
   }
 
   func view() -> UIView {
     return containerView
   }
 
-  private func configureAppearance() {
+  private func configureLegacyAppearanceIfNeeded() {
     #if compiler(>=6.2)
     if #available(iOS 26.0, *) {
-      // Preserve iOS 26 system Liquid Glass floating tab bar platter and drag lensing.
+      // Leave appearance under UIKit's full control so iOS 26 renders the native
+      // full-size floating Liquid Glass dock, margins, and drag lensing.
       return
     }
     #endif
 
     let appearance = UITabBarAppearance()
     appearance.configureWithDefaultBackground()
-    tabBar.standardAppearance = appearance
-    tabBar.scrollEdgeAppearance = appearance
+    tabBarController.tabBar.standardAppearance = appearance
+    tabBarController.tabBar.scrollEdgeAppearance = appearance
+  }
+
+  private func findParentViewController() -> UIViewController? {
+    var responder: UIResponder? = containerView.next
+    while let current = responder {
+      if let viewController = current as? UIViewController {
+        return viewController
+      }
+      responder = current.next
+    }
+    return containerView.window?.rootViewController
+  }
+
+  private func updateContainment() {
+    if containerView.window != nil,
+       tabBarController.parent == nil,
+       let parent = findParentViewController() {
+      tabBarController.view.removeFromSuperview()
+      parent.addChild(tabBarController)
+      tabBarController.view.frame = containerView.bounds
+      tabBarController.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+      containerView.addSubview(tabBarController.view)
+      tabBarController.didMove(toParent: parent)
+    } else if containerView.window == nil, tabBarController.parent != nil {
+      detachController()
+    }
+  }
+
+  private func detachController() {
+    tabBarController.willMove(toParent: nil)
+    tabBarController.view.removeFromSuperview()
+    tabBarController.removeFromParent()
   }
 
   private func apply(params: [String: Any]) {
     let isDark = LiquidGlassHelper.bool(params, key: "isDark", default: false)
     let interfaceStyle: UIUserInterfaceStyle = isDark ? .dark : .light
     containerView.overrideUserInterfaceStyle = interfaceStyle
-    tabBar.overrideUserInterfaceStyle = interfaceStyle
+    tabBarController.overrideUserInterfaceStyle = interfaceStyle
+    tabBarController.tabBar.overrideUserInterfaceStyle = interfaceStyle
 
     if let tint = LiquidGlassHelper.color(fromARGB: params["tintColor"]) {
-      tabBar.tintColor = tint
+      tabBarController.tabBar.tintColor = tint
     }
 
     if let rawItems = params["items"] as? [[String: Any]] {
@@ -141,21 +201,27 @@ final class LiquidGlassTabBarView: NSObject, FlutterPlatformView, UITabBarDelega
 
       if signatures != lastItemSignatures {
         lastItemSignatures = signatures
-        let barItems: [UITabBarItem] = rawItems.enumerated().map { idx, item in
+        let controllers: [UIViewController] = rawItems.enumerated().map { idx, item in
           let title = item["title"] as? String ?? ""
           let symbol = item["sfSymbol"] as? String ?? "circle"
           let activeSymbol = item["activeSfSymbol"] as? String ?? symbol
           let image = UIImage(systemName: symbol)
           let selectedImage = UIImage(systemName: activeSymbol) ?? image
-          let tabItem = UITabBarItem(
+
+          let page = UIViewController()
+          page.view.backgroundColor = .clear
+          page.view.isOpaque = false
+          page.view.isUserInteractionEnabled = false
+          page.tabBarItem = UITabBarItem(
             title: title,
             image: image,
             selectedImage: selectedImage
           )
-          tabItem.tag = idx
-          return tabItem
+          page.tabBarItem.tag = idx
+          return page
         }
-        tabBar.setItems(barItems, animated: false)
+        tabBarController.setViewControllers(controllers, animated: false)
+        tabBarController.customizableViewControllers = []
       }
     }
 
@@ -164,21 +230,42 @@ final class LiquidGlassTabBarView: NSObject, FlutterPlatformView, UITabBarDelega
       key: "selectedIndex",
       default: currentSelectedIndex
     )
-    if let items = tabBar.items, selectedIndex >= 0, selectedIndex < items.count {
+    if let controllers = tabBarController.viewControllers,
+       selectedIndex >= 0,
+       selectedIndex < controllers.count {
       currentSelectedIndex = selectedIndex
-      if tabBar.selectedItem !== items[selectedIndex] {
-        tabBar.selectedItem = items[selectedIndex]
+      if tabBarController.selectedIndex != selectedIndex {
+        tabBarController.selectedIndex = selectedIndex
       }
     }
   }
 
-  func tabBar(_ tabBar: UITabBar, didSelect item: UITabBarItem) {
-    let tappedIndex = item.tag
+  func tabBarController(
+    _ tabBarController: UITabBarController,
+    shouldSelect viewController: UIViewController
+  ) -> Bool {
+    guard let tappedIndex = tabBarController.viewControllers?.firstIndex(of: viewController) else {
+      return true
+    }
     if tappedIndex == currentSelectedIndex {
       channel.invokeMethod("onReselect", arguments: ["index": tappedIndex])
     } else {
       currentSelectedIndex = tappedIndex
       channel.invokeMethod("onSelect", arguments: ["index": tappedIndex])
+    }
+    return true
+  }
+
+  func tabBarController(
+    _ tabBarController: UITabBarController,
+    didSelect viewController: UIViewController
+  ) {
+    guard let selectedIndex = tabBarController.viewControllers?.firstIndex(of: viewController) else {
+      return
+    }
+    if selectedIndex != currentSelectedIndex {
+      currentSelectedIndex = selectedIndex
+      channel.invokeMethod("onSelect", arguments: ["index": selectedIndex])
     }
   }
 }
