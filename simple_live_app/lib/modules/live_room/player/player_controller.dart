@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:auto_orientation_v2/auto_orientation_v2.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:file_picker/file_picker.dart';
@@ -93,6 +94,36 @@ mixin PlayerMixin {
     if (Platform.isWindows && AppSettingsController.instance.enableRtxVsr.value) {
       await pp.setProperty('hwdec', 'd3d11va');
       await pp.setProperty('vf', 'd3d11vpp=scale=2:scaling-mode=nvidia');
+    }
+    if (Platform.isIOS) {
+      await _applyLowPowerRenderOptions(pp);
+    }
+  }
+
+  /// iOS 低功耗渲染参数（等价于 mpv 内置的 fast profile）
+  ///
+  /// 新版 mpv 默认使用 lanczos / hermite 缩放、sigmoid 放大、线性光缩小与抖动，
+  /// 这些着色器每帧都要在 GPU 上跑，手机屏幕上肉眼几乎看不出差别，却明显增加功耗与发热。
+  /// 直播场景下改为 bilinear 等轻量算法即可。
+  Future<void> _applyLowPowerRenderOptions(NativePlayer pp) async {
+    const options = <String, String>{
+      'scale': 'bilinear',
+      'dscale': 'bilinear',
+      'cscale': 'bilinear',
+      'dither': 'no',
+      'correct-downscaling': 'no',
+      'linear-downscaling': 'no',
+      'sigmoid-upscaling': 'no',
+      'deband': 'no',
+      'hdr-compute-peak': 'no',
+    };
+    for (final entry in options.entries) {
+      try {
+        await pp.setProperty(entry.key, entry.value);
+      } catch (e) {
+        // 旧版 libmpv 可能不存在个别选项，忽略即可
+        Log.logPrint('设置 mpv 选项 ${entry.key} 失败：$e');
+      }
     }
   }
 
@@ -783,6 +814,13 @@ class PlayerController extends BaseController
   StreamSubscription? _logSubscription;
   StreamSubscription? _playingSubscription;
   StreamSubscription? _escSubscription;
+  StreamSubscription<VideoParams>? _videoParamsSubscription;
+
+  /// 渲染尺寸限制的防抖计时器
+  Timer? _renderSizeTimer;
+
+  /// 当前是否对视频纹理做了尺寸限制
+  bool _renderSizeCapped = false;
 
   void initStream() {
     _errorSubscription = player.stream.error.listen((event) {
@@ -830,6 +868,57 @@ class PlayerController extends BaseController
     _escSubscription = EventBus.instance.listen(EventBus.kEscapePressed, (event) {
       exitFull();
     });
+    if (Platform.isIOS) {
+      _videoParamsSubscription = player.stream.videoParams.listen((_) {
+        // media_kit 内部在 videoParams 变化时会把纹理重置为视频原始尺寸，
+        // 这里延迟执行，确保在其之后再覆盖
+        _renderSizeTimer?.cancel();
+        _renderSizeTimer = Timer(const Duration(milliseconds: 500), _applyRenderSizeCap);
+      });
+    }
+  }
+
+  /// iOS 端限制视频纹理的渲染尺寸不超过屏幕物理分辨率
+  ///
+  /// media_kit 在 iOS 上按视频原始分辨率创建纹理并逐帧用 GPU 渲染，
+  /// 2K/4K 原画流在手机上显示时多出来的像素完全浪费。
+  /// 按屏幕最长边（物理像素）等比缩小，全屏横屏时画质不受影响。
+  Future<void> _applyRenderSizeCap() async {
+    final params = player.state.videoParams;
+    var width = params.dw ?? 0;
+    var height = params.dh ?? 0;
+    if (width <= 0 || height <= 0) {
+      return;
+    }
+    if (params.rotate == 90 || params.rotate == 270) {
+      final tmp = width;
+      width = height;
+      height = tmp;
+    }
+    final views = WidgetsBinding.instance.platformDispatcher.views;
+    if (views.isEmpty) {
+      return;
+    }
+    final physicalSize = views.first.physicalSize;
+    final screenMaxSide = math.max(physicalSize.width, physicalSize.height);
+    final videoMaxSide = math.max(width, height);
+    try {
+      if (screenMaxSide > 0 && videoMaxSide > screenMaxSide) {
+        final scale = screenMaxSide / videoMaxSide;
+        // 取偶数，避免像素缓冲区出现奇数尺寸
+        final targetWidth = (width * scale) ~/ 2 * 2;
+        final targetHeight = (height * scale) ~/ 2 * 2;
+        Log.d('限制渲染尺寸：${width}x$height -> ${targetWidth}x$targetHeight');
+        await videoController.setSize(width: targetWidth, height: targetHeight);
+        _renderSizeCapped = true;
+      } else if (_renderSizeCapped) {
+        // 恢复为视频原始尺寸
+        await videoController.setSize();
+        _renderSizeCapped = false;
+      }
+    } catch (e) {
+      Log.logPrint(e);
+    }
   }
 
   void disposeStream() {
@@ -841,6 +930,8 @@ class PlayerController extends BaseController
     _pipSubscription?.cancel();
     _playingSubscription?.cancel();
     _escSubscription?.cancel();
+    _videoParamsSubscription?.cancel();
+    _renderSizeTimer?.cancel();
   }
 
   void mediaEnd() {

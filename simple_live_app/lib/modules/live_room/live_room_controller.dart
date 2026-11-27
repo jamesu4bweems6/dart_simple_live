@@ -1607,6 +1607,7 @@ ${error?.stackTrace}''');
       //进入后台，关闭弹幕
       danmakuController?.clear();
       isBackground = true;
+      _disableVideoInBackground();
     } else
     //返回前台
     if (state == AppLifecycleState.resumed) {
@@ -1614,8 +1615,33 @@ ${error?.stackTrace}''');
       var height = MediaQuery.of(Get.context!).padding.top;
       Log.d("当前状态栏高度$height");
       Log.d("返回前台");
-      danmakuController?.resume;
+      danmakuController?.resume();
       isBackground = false;
+      _restoreVideoFromBackground();
+    }
+  }
+
+  /// 是否因进入后台而临时关闭了视频轨
+  bool _videoDisabledByBackground = false;
+
+  /// iOS 开启了后台音频，进入后台后 mpv 仍会持续解码并渲染画面。
+  /// 后台画面不可见，临时关闭视频轨只保留音频，降低 CPU/GPU 占用与耗电。
+  void _disableVideoInBackground() {
+    if (!Platform.isIOS || !showVideoState.value || _videoDisabledByBackground) {
+      return;
+    }
+    _videoDisabledByBackground = true;
+    player.setVideoTrack(VideoTrack.no());
+  }
+
+  /// 返回前台时恢复视频轨（用户手动开启“仅音频”时不恢复）
+  void _restoreVideoFromBackground() {
+    if (!_videoDisabledByBackground) {
+      return;
+    }
+    _videoDisabledByBackground = false;
+    if (showVideoState.value) {
+      player.setVideoTrack(VideoTrack.auto());
     }
   }
 
